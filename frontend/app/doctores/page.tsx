@@ -1,5 +1,6 @@
 import { fetchDoctors } from "@/lib/api";
 import DoctorCard from "@/components/public/DoctorCard";
+import { StaggerContainer, StaggerItem } from "@/components/animations/AnimatedSection";
 import type { Doctor } from "@/lib/types";
 
 export const metadata = {
@@ -24,11 +25,11 @@ export default async function DoctoresPage() {
                 </p>
 
                 {doctors.length > 0 ? (
-                    <ul className="mt-10 grid gap-6 md:grid-cols-2">
+                    <StaggerContainer as="ul" className="mt-10 grid gap-6 md:grid-cols-2">
                         {doctors.map((doc) => (
-                            <li key={doc.id}><DoctorCard doctor={doc} headingLevel="h2" /></li>
+                            <StaggerItem as="li" key={doc.id}><DoctorCard doctor={doc} headingLevel="h2" /></StaggerItem>
                         ))}
-                    </ul>
+                    </StaggerContainer>
                 ) : (
                     <p className="mt-12 text-slate-600">Todavía no hay médicos registrados.</p>
                 )}

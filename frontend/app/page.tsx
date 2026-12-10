@@ -5,6 +5,7 @@ import { formatPrice } from "@/lib/format";
 import NextSlotCard from "@/components/public/NextSlotCard";
 import UltrasoundFan from "@/components/public/UltrasoundFan";
 import DoctorCard from "@/components/public/DoctorCard";
+import { AnimatedSection, StaggerContainer, StaggerItem } from "@/components/animations/AnimatedSection";
 
 // La trayectoria es una secuencia real en el tiempo: por eso se presenta como línea de tiempo.
 const TRAYECTORIA = [
@@ -34,7 +35,7 @@ export default async function HomePage() {
             {/* Portada */}
             <section className="pt-28 pb-16 md:pt-32 md:pb-24">
                 <div className="mx-auto max-w-6xl px-5 sm:px-6 grid items-center gap-12 lg:grid-cols-[1.1fr_0.9fr]">
-                    <div>
+                    <AnimatedSection delay={0.05}>
                         <h1 className="text-[2.5rem] leading-[1.08] sm:text-6xl font-extrabold tracking-tight text-slate-900 text-balance">
                             Medicina familiar y ecografía en Rovira
                         </h1>
@@ -42,12 +43,12 @@ export default async function HomePage() {
                             Soy la Dra. Lina María Valencia Arias. Atiendo a familias de Rovira y el Tolima,
                             desde el control prenatal hasta la consulta de adultos, con la ecografía como apoyo.
                         </p>
-                        <div className="mt-8 max-w-xl">
+                        <AnimatedSection delay={0.25} className="mt-8 max-w-xl">
                             <NextSlotCard />
-                        </div>
-                    </div>
+                        </AnimatedSection>
+                    </AnimatedSection>
 
-                    <div className="relative mx-auto w-full max-w-xs sm:max-w-sm lg:max-w-none">
+                    <AnimatedSection delay={0.35} direction="none" className="relative mx-auto w-full max-w-xs sm:max-w-sm lg:max-w-none">
                         <UltrasoundFan className="w-full h-auto" />
                         <dl className="mt-4 grid grid-cols-2 gap-4 text-center">
                             <div>
@@ -59,7 +60,7 @@ export default async function HomePage() {
                                 <dd className="text-lg font-bold text-slate-900">12 años</dd>
                             </div>
                         </dl>
-                    </div>
+                    </AnimatedSection>
                 </div>
             </section>
 
@@ -67,15 +68,15 @@ export default async function HomePage() {
             {services.length > 0 && (
                 <section aria-labelledby="servicios" className="bg-slate-50 border-y border-slate-200 py-16 md:py-20">
                     <div className="mx-auto max-w-6xl px-5 sm:px-6 grid gap-10 lg:grid-cols-[1fr_2fr]">
-                        <div>
+                        <AnimatedSection>
                             <h2 id="servicios" className="text-3xl font-extrabold tracking-tight text-slate-900">Servicios</h2>
                             <p className="mt-3 max-w-sm text-slate-600">
                                 Duración y valor de cada consulta. Puedes reservar en línea en pocos pasos.
                             </p>
-                        </div>
-                        <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
+                        </AnimatedSection>
+                        <StaggerContainer as="ul" className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
                             {services.map((svc) => (
-                                <li key={svc.id} className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+                                <StaggerItem as="li" key={svc.id} className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
                                     <div>
                                         <h3 className="text-lg font-bold text-slate-900">{svc.name}</h3>
                                         <p className="text-slate-600">
@@ -86,9 +87,9 @@ export default async function HomePage() {
                                         className="inline-flex shrink-0 items-center justify-center min-h-11 px-5 rounded-full border border-indigo-200 text-indigo-700 font-bold hover:bg-indigo-50 transition-colors">
                                         Agendar<span className="sr-only"> {svc.name}</span>
                                     </Link>
-                                </li>
+                                </StaggerItem>
                             ))}
-                        </ul>
+                        </StaggerContainer>
                     </div>
                 </section>
             )}
@@ -96,22 +97,22 @@ export default async function HomePage() {
             {/* Trayectoria */}
             <section aria-labelledby="trayectoria" className="py-16 md:py-24">
                 <div className="mx-auto max-w-6xl px-5 sm:px-6 grid gap-10 lg:grid-cols-[1fr_2fr]">
-                    <div>
+                    <AnimatedSection>
                         <h2 id="trayectoria" className="text-3xl font-extrabold tracking-tight text-slate-900">Mi trayectoria</h2>
                         <p className="mt-3 max-w-sm text-slate-600">
                             Esposa, madre de tres hijos y convencida de que el ultrasonido es el presente
                             y el futuro de la medicina.
                         </p>
-                    </div>
-                    <ol className="relative border-l-2 border-indigo-100 pl-8 space-y-8">
+                    </AnimatedSection>
+                    <StaggerContainer as="ol" className="relative border-l-2 border-indigo-100 pl-8 space-y-8">
                         {TRAYECTORIA.map((item) => (
-                            <li key={item.when} className="relative">
+                            <StaggerItem as="li" key={item.when} className="relative">
                                 <span aria-hidden="true" className="absolute -left-[2.45rem] top-1.5 h-3.5 w-3.5 rounded-full border-2 border-white bg-indigo-600 ring-2 ring-indigo-100" />
                                 <p className="text-sm font-bold text-indigo-700">{item.when}</p>
                                 <p className="mt-1 max-w-prose text-slate-700">{item.text}</p>
-                            </li>
+                            </StaggerItem>
                         ))}
-                    </ol>
+                    </StaggerContainer>
                 </div>
             </section>
 
@@ -119,19 +120,21 @@ export default async function HomePage() {
             {doctors.length > 0 && (
                 <section aria-labelledby="equipo" className="bg-slate-50 border-y border-slate-200 py-16 md:py-20">
                     <div className="mx-auto max-w-6xl px-5 sm:px-6">
-                        <h2 id="equipo" className="text-3xl font-extrabold tracking-tight text-slate-900">Quién te atiende</h2>
-                        <ul className="mt-8 grid gap-6 md:grid-cols-2">
+                        <AnimatedSection>
+                            <h2 id="equipo" className="text-3xl font-extrabold tracking-tight text-slate-900">Quién te atiende</h2>
+                        </AnimatedSection>
+                        <StaggerContainer as="ul" className="mt-8 grid gap-6 md:grid-cols-2">
                             {doctors.map((doc) => (
-                                <li key={doc.id}><DoctorCard doctor={doc} /></li>
+                                <StaggerItem as="li" key={doc.id}><DoctorCard doctor={doc} /></StaggerItem>
                             ))}
-                        </ul>
+                        </StaggerContainer>
                     </div>
                 </section>
             )}
 
             {/* Cierre */}
             <section className="py-16 md:py-20">
-                <div className="mx-auto max-w-3xl px-5 sm:px-6 text-center">
+                <AnimatedSection className="mx-auto max-w-3xl px-5 sm:px-6 text-center">
                     <h2 className="text-3xl font-extrabold tracking-tight text-slate-900">¿Necesitas una consulta?</h2>
                     <p className="mt-3 text-lg text-slate-600">
                         Elige el servicio, el día y la hora. La cita queda pendiente hasta que el consultorio la confirme.
@@ -140,7 +143,7 @@ export default async function HomePage() {
                         className="mt-8 inline-flex items-center justify-center min-h-12 px-8 rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-lg font-bold hover:from-indigo-700 hover:to-violet-700 transition-colors">
                         Agendar cita
                     </Link>
-                </div>
+                </AnimatedSection>
             </section>
         </>
     );

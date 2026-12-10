@@ -2,6 +2,7 @@ import Link from "next/link";
 import { fetchPosts } from "@/lib/api";
 import type { BlogPostListItem } from "@/lib/types";
 import BlogCard from "@/components/public/BlogCard";
+import { StaggerContainer, StaggerItem } from "@/components/animations/AnimatedSection";
 
 export const metadata = {
     title: "Blog de salud",
@@ -36,11 +37,11 @@ export default async function BlogPage({
 
                 {posts.length > 0 ? (
                     <>
-                        <ul className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                        <StaggerContainer as="ul" className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                             {posts.map((post) => (
-                                <li key={post.id}><BlogCard post={post} /></li>
+                                <StaggerItem as="li" key={post.id}><BlogCard post={post} /></StaggerItem>
                             ))}
-                        </ul>
+                        </StaggerContainer>
 
                         {/* Pagination */}
                         {pagination.pages > 1 && (
