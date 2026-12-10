@@ -3,9 +3,11 @@ Dra. Lina Web Application Factory.
 """
 import os
 import logging
-from flask import Flask, render_template, jsonify
+from flask import Flask, jsonify
+from werkzeug.exceptions import HTTPException
+from werkzeug.middleware.proxy_fix import ProxyFix
 from .config import config
-from .extensions import db, migrate, login_manager, csrf, jwt, cors, limiter
+from .extensions import db, migrate, jwt, cors, limiter
 
 
 def create_app(config_name=None):
@@ -35,20 +37,15 @@ def create_app(config_name=None):
         datefmt='%Y-%m-%d %H:%M:%S'
     )
 
+    if app.config['PROXY_COUNT'] > 0:
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=app.config['PROXY_COUNT'])
+
     # Initialize extensions
     db.init_app(app)
     migrate.init_app(app, db)
-    login_manager.init_app(app)
-    csrf.init_app(app)
     jwt.init_app(app)
     cors.init_app(app, origins=app.config['CORS_ORIGINS'])
     limiter.init_app(app)
-
-    # User loader (Flask-Login, kept for Jinja2 admin templates)
-    @login_manager.user_loader
-    def load_user(user_id):
-        from .models import User
-        return db.session.get(User, int(user_id))
 
     # JWT blocklist check
     @jwt.token_in_blocklist_loader
@@ -56,42 +53,37 @@ def create_app(config_name=None):
         from .models import RevokedToken
         return RevokedToken.is_revoked(jwt_payload['jti'])
 
-    # Register legacy blueprints (Jinja2 templates)
-    from .routes import public_bp, admin_bp, api_bp
-    app.register_blueprint(public_bp)
-    app.register_blueprint(admin_bp)
-    app.register_blueprint(api_bp)
-
-    # Register new API blueprints
+    # API blueprints (el frontend es la app Next.js)
     from .routes.auth import auth_bp
     from .routes.api_v1 import api_v1_bp
     app.register_blueprint(auth_bp)
     app.register_blueprint(api_v1_bp)
 
-    # Exempt API routes from CSRF (they use JWT)
-    csrf.exempt(auth_bp)
-    csrf.exempt(api_v1_bp)
-    csrf.exempt(api_bp)
+    # Errores siempre en JSON (no hay plantillas en el backend)
+    @app.errorhandler(HTTPException)
+    def http_error(error):
+        messages = {
+            400: 'Solicitud inválida',
+            401: 'No autenticado',
+            403: 'Permisos insuficientes',
+            404: 'Recurso no encontrado',
+            405: 'Método no permitido',
+            415: 'Se esperaba un cuerpo JSON',
+            429: 'Demasiadas solicitudes. Intenta de nuevo más tarde.',
+        }
+        response = error.get_response()  # conserva cabeceras como Allow o Retry-After
+        response.data = jsonify({'error': messages.get(error.code, error.name)}).get_data()
+        response.content_type = 'application/json'
+        return response
 
-    # Error handlers
-    @app.errorhandler(404)
-    def not_found(error):
-        return render_template('public/errors.html',
-                               error_code=404,
-                               error_title='Página no encontrada',
-                               error_message='Lo sentimos, la página que estás buscando no existe.'), 404
-
-    @app.errorhandler(500)
+    @app.errorhandler(Exception)
     def internal_error(error):
         db.session.rollback()
-        return render_template('public/errors.html',
-                               error_code=500,
-                               error_title='Error del servidor',
-                               error_message='Ocurrió un error inesperado. Por favor intenta de nuevo más tarde.'), 500
+        app.logger.exception("Error no controlado")
+        return jsonify({'error': 'Error interno del servidor'}), 500
 
-    @app.errorhandler(429)
-    def ratelimit_handler(error):
-        return jsonify({'error': 'Demasiadas solicitudes. Intenta de nuevo más tarde.'}), 429
+    from .cli import register_cli
+    register_cli(app)
 
     # Health check
     @app.route('/api/health')
@@ -99,7 +91,7 @@ def create_app(config_name=None):
         return jsonify({'status': 'ok'})
 
     # Import models for Alembic
-    from . import models
+    from . import models  # noqa: F401
 
     return app
 

@@ -201,7 +201,7 @@ Revisión estática: no se confirmó nada en tiempo de ejecución. No se conoce 
 | A05-001 XSS en el blog | Corregido: `nh3` al guardar y al serializar + CSP y cabeceras en `next.config.ts` |
 | A09-001 Logs | Corregido: logger `audit` en las acciones de admin y los logins |
 | A10-001 / A10-002 | Corregidos: errores genéricos, `get_json(silent=True)`, creación de médico en un solo commit |
-| A01-002 / A06-001 Reserva | Programado para la fase 2 |
+| A01-002 / A06-001 Reserva | Corregido en la fase 2: no se modifican pacientes existentes; se validan médico, horario, fecha futura (zona `CLINIC_TIMEZONE`) y solape por médico; índice único parcial (`doctor_id`, `start_time`); límite 10/hora con IP real vía `PROXY_COUNT`. Limitación conocida: dos reservas simultáneas que se solapan con horas de inicio distintas pueden pasar ambas (requeriría bloqueo por médico o `EXCLUDE` en PostgreSQL) |
 
 ### A03: dependencias (comprobación en ejecución aprobada)
 - `pip-audit -r Backend/requirements.txt`: sin vulnerabilidades conocidas.

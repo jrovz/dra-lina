@@ -27,7 +27,7 @@ export default function BookingWizard() {
         doctor: null, service: null, date: "", time: "",
         name: "", document_id: "", phone: "", email: "", age: "",
     });
-    const [result, setResult] = useState<{ token: string } | null>(null);
+    const [result, setResult] = useState<{ id: number } | null>(null);
     const [error, setError] = useState("");
 
     const { data: doctorsRes } = useQuery({ queryKey: ["doctors"], queryFn: fetchDoctors });
@@ -64,7 +64,7 @@ export default function BookingWizard() {
                 service_id: data.service.id, doctor_id: data.doctor.id,
                 date: data.date, time: data.time,
             });
-            setResult({ token: res.confirmation_token });
+            setResult({ id: res.data.id });
         } catch (err) {
             setError(err instanceof Error ? err.message : "Error al crear la cita");
         }

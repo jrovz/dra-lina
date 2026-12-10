@@ -34,6 +34,14 @@ class Config:
     CELERY_BROKER_URL = os.getenv('REDIS_URL', 'redis://localhost:6379/0')
     CELERY_RESULT_BACKEND = os.getenv('REDIS_URL', 'redis://localhost:6379/0')
 
+    # Zona horaria de la clínica: las citas se guardan en hora local sin zona
+    CLINIC_TIMEZONE = os.getenv('CLINIC_TIMEZONE', 'America/Bogota')
+
+    # Nº de proxies de confianza delante de Flask (Next.js, Nginx...). Se usa para
+    # leer la IP real del cliente en X-Forwarded-For (límites de peticiones).
+    # 0 = conexión directa. No subirlo si Flask está expuesto sin proxy (sería falsificable).
+    PROXY_COUNT = int(os.getenv('PROXY_COUNT', '0'))
+
     # Generated images (local disk)
     GENERATED_IMAGES_DIR = os.getenv('GENERATED_IMAGES_DIR', 'static/generated_images')
 
@@ -46,6 +54,7 @@ class DevelopmentConfig(Config):
     SECRET_KEY = os.getenv('SECRET_KEY') or 'dev-only-insecure-secret-key'
     JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY') or 'dev-only-insecure-jwt-secret-key'
     CORS_ORIGINS = Config.CORS_ORIGINS or ['http://localhost:3000']
+    PROXY_COUNT = int(os.getenv('PROXY_COUNT', '1'))  # el proxy de `next dev`
 
 
 class ProductionConfig(Config):

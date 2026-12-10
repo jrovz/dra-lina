@@ -123,7 +123,7 @@ export async function createAppointment(data: {
     name: string; document_id: string; phone: string; age: number;
     email?: string; service_id: number; doctor_id: number; date: string; time: string;
 }) {
-    return request<{ data: Appointment; confirmation_token: string }>('/api/v1/appointments', {
+    return request<{ data: Appointment }>('/api/v1/appointments', {
         method: 'POST', body: JSON.stringify(data),
     });
 }

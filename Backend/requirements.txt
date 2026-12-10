@@ -1,9 +1,6 @@
 flask
 flask-sqlalchemy
-flask-login
 flask-migrate
-flask-wtf
-flask-mail
 flask-jwt-extended>=4.6.0
 flask-cors>=4.0.0
 flask-limiter>=3.5.0
