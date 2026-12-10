@@ -1,13 +1,16 @@
 """
 Task status polling endpoint for async Celery tasks.
 """
+import logging
 from flask import jsonify
-from flask_jwt_extended import jwt_required
 from . import api_v1_bp
+from app.security import admin_required
+
+logger = logging.getLogger(__name__)
 
 
 @api_v1_bp.route('/tasks/<task_id>')
-@jwt_required()
+@admin_required
 def get_task_status(task_id):
     from celery.result import AsyncResult
     result = AsyncResult(task_id)
@@ -26,7 +29,8 @@ def get_task_status(task_id):
         response['result'] = result.result
     elif result.state == 'FAILURE':
         response['status'] = 'Error'
-        response['error'] = str(result.info)
+        logger.error("Task %s failed: %s", task_id, result.info)
+        response['error'] = 'La tarea falló. Revisa los logs del servidor.'
     else:
         response['status'] = str(result.state)
 

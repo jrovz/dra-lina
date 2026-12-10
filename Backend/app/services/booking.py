@@ -1,7 +1,7 @@
 """
 Servicios de lógica de reservas.
 """
-import os
+from flask import current_app
 from datetime import datetime, timedelta
 
 
@@ -86,14 +86,14 @@ def check_availability(service_id, start_time, duration_minutes):
 def generate_confirmation_token(email):
     """Genera un token de confirmación para el email."""
     from itsdangerous import URLSafeTimedSerializer
-    serializer = URLSafeTimedSerializer(os.getenv('SECRET_KEY'))
+    serializer = URLSafeTimedSerializer(current_app.config['SECRET_KEY'])
     return serializer.dumps(email, salt='email-confirm-salt')
 
 
 def confirm_token(token, expiration=3600):
     """Verifica y decodifica un token de confirmación."""
     from itsdangerous import URLSafeTimedSerializer
-    serializer = URLSafeTimedSerializer(os.getenv('SECRET_KEY'))
+    serializer = URLSafeTimedSerializer(current_app.config['SECRET_KEY'])
     try:
         email = serializer.loads(
             token,

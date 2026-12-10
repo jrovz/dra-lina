@@ -17,10 +17,15 @@ def create_app(config_name=None):
                      Si no se especifica, se usa FLASK_ENV o 'development'.
     """
     if config_name is None:
-        config_name = os.getenv('FLASK_ENV', 'development')
+        # Por defecto, producción: un despliegue sin FLASK_ENV no debe quedar en modo debug.
+        config_name = os.getenv('FLASK_ENV', 'production')
 
     app = Flask(__name__)
     app.config.from_object(config[config_name])
+
+    missing = [key for key in app.config.get('REQUIRED_SETTINGS', ()) if not app.config.get(key)]
+    if missing:
+        raise RuntimeError(f"Faltan variables de entorno obligatorias: {', '.join(missing)}")
 
     # Configure logging
     log_level = logging.DEBUG if app.debug else logging.INFO
@@ -36,20 +41,20 @@ def create_app(config_name=None):
     login_manager.init_app(app)
     csrf.init_app(app)
     jwt.init_app(app)
-    cors.init_app(app, origins=app.config.get('CORS_ORIGINS', ['*']))
+    cors.init_app(app, origins=app.config['CORS_ORIGINS'])
     limiter.init_app(app)
 
     # User loader (Flask-Login, kept for Jinja2 admin templates)
     @login_manager.user_loader
     def load_user(user_id):
         from .models import User
-        return User.query.get(int(user_id))
+        return db.session.get(User, int(user_id))
 
     # JWT blocklist check
     @jwt.token_in_blocklist_loader
     def check_if_token_revoked(jwt_header, jwt_payload):
-        from .routes.auth import BLOCKLIST
-        return jwt_payload['jti'] in BLOCKLIST
+        from .models import RevokedToken
+        return RevokedToken.is_revoked(jwt_payload['jti'])
 
     # Register legacy blueprints (Jinja2 templates)
     from .routes import public_bp, admin_bp, api_bp

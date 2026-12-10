@@ -11,20 +11,24 @@ load_dotenv()
 
 class Config:
     """Configuración base."""
-    SECRET_KEY = os.getenv('SECRET_KEY', 'dev_key_for_dra_lina')
+    # Sin valores por defecto: cada entorno los define o falla al arrancar.
+    SECRET_KEY = os.getenv('SECRET_KEY')
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
     # JWT
-    JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY', SECRET_KEY)
+    JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY')
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=1)
-    JWT_REFRESH_TOKEN_EXPIRES = timedelta(days=30)
+    JWT_REFRESH_TOKEN_EXPIRES = timedelta(days=7)
 
     # Rate Limiting
     RATELIMIT_STORAGE_URI = os.getenv('REDIS_URL', 'memory://')
     RATELIMIT_DEFAULT = '200/hour'
 
     # CORS
-    CORS_ORIGINS = os.getenv('CORS_ORIGINS', 'http://localhost:3000,http://localhost:5000').split(',')
+    CORS_ORIGINS = [o.strip() for o in os.getenv('CORS_ORIGINS', '').split(',') if o.strip()]
+
+    # Variables que deben existir para arrancar (se validan en create_app)
+    REQUIRED_SETTINGS = ()
 
     # Celery
     CELERY_BROKER_URL = os.getenv('REDIS_URL', 'redis://localhost:6379/0')
@@ -38,6 +42,10 @@ class DevelopmentConfig(Config):
     """Configuración para desarrollo."""
     DEBUG = True
     SQLALCHEMY_DATABASE_URI = os.getenv('DATABASE_URL', 'sqlite:///dra_lina.db')
+    # Claves solo válidas en local; nunca se usan en producción.
+    SECRET_KEY = os.getenv('SECRET_KEY') or 'dev-only-insecure-secret-key'
+    JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY') or 'dev-only-insecure-jwt-secret-key'
+    CORS_ORIGINS = Config.CORS_ORIGINS or ['http://localhost:3000']
 
 
 class ProductionConfig(Config):
@@ -46,12 +54,15 @@ class ProductionConfig(Config):
     SQLALCHEMY_DATABASE_URI = os.getenv('DATABASE_URL')
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=30)
     RATELIMIT_STORAGE_URI = os.getenv('REDIS_URL', 'redis://localhost:6379/0')
+    REQUIRED_SETTINGS = ('SECRET_KEY', 'JWT_SECRET_KEY', 'SQLALCHEMY_DATABASE_URI', 'CORS_ORIGINS')
 
 
 class TestingConfig(Config):
     """Configuración para tests."""
     TESTING = True
     SQLALCHEMY_DATABASE_URI = 'sqlite:///:memory:'
+    SECRET_KEY = 'test-secret-key-not-for-production'
+    JWT_SECRET_KEY = 'test-jwt-secret-key-not-for-production'
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=5)
     RATELIMIT_ENABLED = False
 
@@ -60,6 +71,6 @@ config = {
     'development': DevelopmentConfig,
     'production': ProductionConfig,
     'testing': TestingConfig,
-    'default': DevelopmentConfig
+    'default': ProductionConfig
 }
 

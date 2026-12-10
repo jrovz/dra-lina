@@ -26,3 +26,7 @@ build/
 *.db
 *.sqlite
 *.sqlite3
+
+# Logs locales
+error_log.txt
+*.log

@@ -91,3 +91,16 @@ class WorkSchedule(db.Model):
     is_active = db.Column(db.Boolean, default=True)
     doctor = db.relationship('User', backref='work_schedules')
 
+
+
+class RevokedToken(db.Model):
+    """JTI de tokens JWT revocados (logout). Persistente y compartido entre workers."""
+    id = db.Column(db.Integer, primary_key=True)
+    jti = db.Column(db.String(36), unique=True, nullable=False, index=True)
+    token_type = db.Column(db.String(10), nullable=False)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+
+    @classmethod
+    def is_revoked(cls, jti):
+        return db.session.query(cls.id).filter_by(jti=jti).first() is not None

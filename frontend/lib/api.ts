@@ -137,7 +137,12 @@ export async function login(username: string, password: string) {
 }
 
 export async function logout() {
-    return request<{ message: string }>('/api/v1/auth/logout', { method: 'DELETE' });
+    // Se envía también el refresh token para que el servidor lo revoque.
+    const refresh_token = localStorage.getItem('refresh_token');
+    return request<{ message: string }>('/api/v1/auth/logout', {
+        method: 'DELETE',
+        body: JSON.stringify({ refresh_token }),
+    });
 }
 
 export async function fetchMe() {

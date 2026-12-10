@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { login } from "@/lib/api";
+import { login, ApiError } from "@/lib/api";
 import { useAuthStore } from "@/lib/store";
 
 export default function LoginPage() {
@@ -20,10 +20,18 @@ export default function LoginPage() {
 
         try {
             const res = await login(username, password);
+            if (res.user.role !== "admin") {
+                setError("Esta cuenta no tiene acceso al panel de administración.");
+                return;
+            }
             setAuth(res.user, res.access_token, res.refresh_token);
             router.push("/dashboard");
-        } catch {
-            setError("Credenciales inválidas");
+        } catch (err) {
+            setError(
+                err instanceof ApiError && err.status === 429
+                    ? "Demasiados intentos. Espera un minuto y vuelve a intentarlo."
+                    : "Usuario o contraseña incorrectos."
+            );
         } finally {
             setLoading(false);
         }

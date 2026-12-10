@@ -25,3 +25,4 @@ langchain-openai
 langchain-google-genai
 langgraph
 pydantic
+nh3
