@@ -8,6 +8,8 @@ import type { AuthUser } from './types';
 interface AuthState {
     user: AuthUser | null;
     isAuthenticated: boolean;
+    /** true cuando ya se leyó localStorage (antes de eso no se sabe si hay sesión) */
+    hydrated: boolean;
     setAuth: (user: AuthUser, accessToken: string, refreshToken: string) => void;
     clearAuth: () => void;
     hydrate: () => void;
@@ -16,12 +18,13 @@ interface AuthState {
 export const useAuthStore = create<AuthState>((set) => ({
     user: null,
     isAuthenticated: false,
+    hydrated: false,
 
     setAuth: (user, accessToken, refreshToken) => {
         localStorage.setItem('access_token', accessToken);
         localStorage.setItem('refresh_token', refreshToken);
         localStorage.setItem('user', JSON.stringify(user));
-        set({ user, isAuthenticated: true });
+        set({ user, isAuthenticated: true, hydrated: true });
     },
 
     clearAuth: () => {
@@ -35,12 +38,10 @@ export const useAuthStore = create<AuthState>((set) => ({
         if (typeof window === 'undefined') return;
         const stored = localStorage.getItem('user');
         const token = localStorage.getItem('access_token');
-        if (stored && token) {
-            try {
-                set({ user: JSON.parse(stored), isAuthenticated: true });
-            } catch {
-                set({ user: null, isAuthenticated: false });
-            }
-        }
+        let user: AuthUser | null = null;
+        try {
+            user = stored && token ? JSON.parse(stored) : null;
+        } catch { /* dato corrupto: sin sesión */ }
+        set({ user, isAuthenticated: !!user, hydrated: true });
     },
 }));

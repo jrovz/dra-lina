@@ -4,7 +4,7 @@ import type { BlogPostListItem } from "@/lib/types";
 import BlogCard from "@/components/public/BlogCard";
 
 export const metadata = {
-    title: "Blog de Salud",
+    title: "Blog de salud",
     description: "Artículos sobre medicina, ecografía y salud familiar escritos por la Dra. Lina María Valencia.",
 };
 
@@ -27,45 +27,43 @@ export default async function BlogPage({
     } catch { /* API unavailable */ }
 
     return (
-        <div className="pt-20 pb-12 md:pt-24 md:pb-16">
-            <div className="max-w-6xl mx-auto px-6">
-                <h1 className="text-3xl md:text-4xl font-bold text-slate-900">
-                    Blog de Salud
-                </h1>
-                <p className="mt-3 text-slate-500 text-lg">
-                    Artículos sobre medicina, ecografía y bienestar familiar.
+        <div className="pt-28 pb-16 md:pt-32 md:pb-24">
+            <div className="mx-auto max-w-6xl px-5 sm:px-6">
+                <h1 className="text-4xl font-extrabold tracking-tight text-slate-900">Blog de salud</h1>
+                <p className="mt-3 max-w-2xl text-lg text-slate-600">
+                    Artículos sobre embarazo, crianza, ecografía y bienestar familiar.
                 </p>
 
                 {posts.length > 0 ? (
                     <>
-                        <div className="mt-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <ul className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                             {posts.map((post) => (
-                                <BlogCard key={post.id} post={post} />
+                                <li key={post.id}><BlogCard post={post} /></li>
                             ))}
-                        </div>
+                        </ul>
 
                         {/* Pagination */}
                         {pagination.pages > 1 && (
-                            <div className="mt-12 flex justify-center gap-2">
+                            <nav aria-label="Páginas del blog" className="mt-12 flex justify-center gap-2">
                                 {Array.from({ length: pagination.pages }, (_, i) => i + 1).map((p) => (
                                     <Link
                                         key={p}
+                                        aria-current={p === pagination.page ? "page" : undefined}
+                                        aria-label={`Página ${p}`}
                                         href={`/blog?page=${p}${category ? `&category=${category}` : ""}`}
-                                        className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${p === pagination.page
-                                            ? "bg-indigo-600 text-white"
-                                            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                                        className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full font-bold transition-colors ${p === pagination.page
+                                            ? "bg-indigo-700 text-white"
+                                            : "text-slate-700 hover:bg-slate-100"
                                             }`}
                                     >
                                         {p}
                                     </Link>
                                 ))}
-                            </div>
+                            </nav>
                         )}
                     </>
                 ) : (
-                    <div className="mt-16 text-center text-slate-400">
-                        <p className="text-lg">No hay artículos publicados aún.</p>
-                    </div>
+                    <p className="mt-12 text-lg text-slate-600">Todavía no hay artículos publicados.</p>
                 )}
             </div>
         </div>

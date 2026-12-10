@@ -260,3 +260,15 @@ def test_method_not_allowed_keeps_allow_header(client):
     assert res.status_code == 405
     assert 'Allow' in res.headers
     assert res.get_json() == {'error': 'Método no permitido'}
+
+
+def test_next_slot_returns_first_free_time(client, booking_setup, monkeypatch):
+    from datetime import datetime
+    from app.services import booking
+    doctor, service = booking_setup
+    tomorrow = date.today() + timedelta(days=1)
+    monkeypatch.setattr(booking, 'clinic_now', lambda: datetime.combine(tomorrow, time(9, 50)))
+    data = client.get(f'/api/v1/next-slot?service_id={service.id}').get_json()['data']
+    assert data['date'] == tomorrow.isoformat()
+    assert data['time'] == '10:00'
+    assert data['service_id'] == service.id

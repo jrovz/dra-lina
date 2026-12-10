@@ -28,8 +28,8 @@ export default function PostsPage() {
         <div>
             <div className="flex items-center justify-between">
                 <div>
-                    <h1 className="text-2xl font-bold text-slate-900">Blog Posts</h1>
-                    <p className="text-slate-500 text-sm mt-1">{pagination?.total || 0} artículos</p>
+                    <h1 className="text-2xl font-bold text-slate-900">Blog</h1>
+                    <p className="text-slate-600 text-sm mt-1">{pagination?.total || 0} artículos</p>
                 </div>
                 <Link href="/posts/new"
                     className="px-5 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition-colors">
@@ -39,7 +39,7 @@ export default function PostsPage() {
 
             <div className="mt-6 bg-white rounded-2xl border border-slate-100 overflow-x-auto">
                 <table className="w-full min-w-[800px]">
-                    <thead className="bg-slate-50 text-xs text-slate-500 uppercase tracking-wide">
+                    <thead className="bg-slate-50 text-xs text-slate-600 uppercase tracking-wide">
                         <tr>
                             <th className="text-left px-5 py-3 font-medium">Título</th>
                             <th className="text-left px-5 py-3 font-medium">Categoría</th>
@@ -67,13 +67,13 @@ export default function PostsPage() {
                                         {post.is_published ? "Publicado" : "Borrador"}
                                     </span>
                                 </td>
-                                <td className="px-5 py-3 text-xs text-slate-500">
+                                <td className="px-5 py-3 text-xs text-slate-600">
                                     {post.created_at && format(new Date(post.created_at), "d MMM yyyy", { locale: es })}
                                 </td>
                                 <td className="px-5 py-3 text-right space-x-2">
                                     <Link href={`/posts/${post.id}`} className="text-xs font-medium text-indigo-600 hover:text-indigo-800">Editar</Link>
-                                    <button onClick={() => { if (confirm("¿Eliminar este post?")) deleteMutation.mutate(post.id); }}
-                                        className="text-xs font-medium text-red-500 hover:text-red-700">Eliminar</button>
+                                    <button type="button" aria-label={`Eliminar «${post.title}»`} onClick={() => { if (confirm("¿Eliminar este artículo?")) deleteMutation.mutate(post.id); }}
+                                        className="min-h-10 text-sm font-bold text-red-700 hover:text-red-800">Eliminar</button>
                                 </td>
                             </tr>
                         ))}

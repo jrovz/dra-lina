@@ -93,6 +93,44 @@ def get_doctor_slots(doctor_id):
     return jsonify({'data': slots})
 
 
+@api_v1_bp.route('/next-slot')
+def next_available_slot():
+    """Primera franja libre de cualquier médico en los próximos 30 días.
+
+    Se usa en la portada. Query opcional: service_id (por defecto, el servicio más corto).
+    """
+    from datetime import timedelta
+    from app.models import Service, User, DoctorProfile
+    from app.services.booking import clinic_now, get_available_slots
+
+    service_id = request.args.get('service_id', type=int)
+    service = (db.session.get(Service, service_id) if service_id
+               else Service.query.order_by(Service.duration_minutes, Service.id).first())
+    if not service:
+        return jsonify({'data': None})
+
+    doctors = User.query.join(DoctorProfile).filter(User.role == 'doctor').order_by(User.id).all()
+    now = clinic_now()
+    for offset in range(30):
+        day = (now + timedelta(days=offset)).date()
+        best = None
+        for doctor in doctors:
+            slots = get_available_slots(doctor.id, day, service.duration_minutes, now=now)
+            if slots and (best is None or slots[0] < best[1]):
+                best = (doctor, slots[0])
+        if best:
+            doctor, time_str = best
+            return jsonify({'data': {
+                'date': day.isoformat(),
+                'time': time_str,
+                'doctor_id': doctor.id,
+                'doctor_name': doctor.doctor_profile.name,
+                'service_id': service.id,
+                'service_name': service.name,
+            }})
+    return jsonify({'data': None})
+
+
 @api_v1_bp.route('/services')
 def list_services():
     from app.models import Service

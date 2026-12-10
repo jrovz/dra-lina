@@ -6,35 +6,27 @@ import { es } from "date-fns/locale";
 export default function BlogCard({ post }: { post: BlogPostListItem }) {
     const slug = post.slug || String(post.id);
     const date = post.created_at
-        ? format(new Date(post.created_at), "d 'de' MMMM, yyyy", { locale: es })
+        ? format(new Date(post.created_at), "d 'de' MMMM 'de' yyyy", { locale: es })
         : "";
 
     return (
-        <Link href={`/blog/${slug}`} className="group">
-            <article className="bg-white rounded-2xl border border-slate-100 overflow-hidden hover:shadow-xl hover:shadow-indigo-500/5 hover:-translate-y-1 transition-all duration-300">
-                {post.featured_image_url && (
-                    <div className="aspect-video bg-slate-100 overflow-hidden">
-                        <img
-                            src={post.featured_image_url}
-                            alt={post.title}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        />
-                    </div>
-                )}
-                <div className="p-5">
-                    {post.category && (
-                        <span className="inline-block px-3 py-0.5 rounded-full bg-indigo-50 text-indigo-600 text-xs font-semibold uppercase tracking-wide">
-                            {post.category}
-                        </span>
-                    )}
-                    <h3 className="mt-2 text-lg font-bold text-slate-900 group-hover:text-indigo-600 transition-colors line-clamp-2">
-                        {post.title}
-                    </h3>
-                    {date && (
-                        <p className="mt-2 text-xs text-slate-400">{date}</p>
-                    )}
+        <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white transition-colors hover:border-indigo-300">
+            {post.featured_image_url && (
+                <div className="aspect-[16/9] bg-slate-100">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- imágenes servidas por la API */}
+                    <img src={post.featured_image_url} alt="" className="h-full w-full object-cover" />
                 </div>
-            </article>
-        </Link>
+            )}
+            <div className="flex flex-1 flex-col p-5">
+                {post.category && <p className="text-sm font-bold text-indigo-700">{post.category}</p>}
+                <h2 className="mt-1 text-xl font-bold leading-snug text-slate-900">
+                    {/* El enlace cubre toda la tarjeta, pero su nombre accesible es solo el título */}
+                    <Link href={`/blog/${slug}`} className="after:absolute after:inset-0 group-hover:text-indigo-700">
+                        {post.title}
+                    </Link>
+                </h2>
+                {date && <p className="mt-auto pt-3 text-sm text-slate-600">{date}</p>}
+            </div>
+        </article>
     );
 }

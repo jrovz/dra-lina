@@ -10,7 +10,7 @@ const STATUS_COLORS: Record<string, string> = {
     pendiente: "bg-amber-50 text-amber-700",
     confirmada: "bg-emerald-50 text-emerald-700",
     cancelada: "bg-red-50 text-red-700",
-    completada: "bg-blue-50 text-blue-700",
+    completada: "bg-indigo-50 text-indigo-700",
 };
 
 export default function AppointmentsPage() {
@@ -34,9 +34,10 @@ export default function AppointmentsPage() {
     return (
         <div>
             <div className="flex items-center justify-between">
-                <h1 className="text-2xl font-bold text-slate-900">Citas</h1>
-                <select value={filterStatus} onChange={(e) => { setFilterStatus(e.target.value); setPage(1); }}
-                    className="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:border-indigo-500 outline-none">
+                <h1 className="text-2xl font-extrabold text-slate-900">Citas</h1>
+                <label htmlFor="filtro-estado" className="sr-only">Filtrar por estado</label>
+                <select id="filtro-estado" value={filterStatus} onChange={(e) => { setFilterStatus(e.target.value); setPage(1); }}
+                    className="min-h-11 px-3 border border-slate-300 rounded-xl bg-white text-slate-900 focus:border-indigo-600">
                     <option value="">Todas</option>
                     <option value="pendiente">Pendientes</option>
                     <option value="confirmada">Confirmadas</option>
@@ -47,14 +48,15 @@ export default function AppointmentsPage() {
 
             <div className="mt-6 bg-white rounded-2xl border border-slate-100 overflow-x-auto">
                 <table className="w-full min-w-[800px]">
-                    <thead className="bg-slate-50 text-xs text-slate-500 uppercase tracking-wide">
+                    <caption className="sr-only">Citas registradas</caption>
+                    <thead className="bg-slate-50 text-sm text-slate-700">
                         <tr>
-                            <th className="text-left px-5 py-3 font-medium">Paciente</th>
-                            <th className="text-left px-5 py-3 font-medium">Servicio</th>
-                            <th className="text-left px-5 py-3 font-medium">Doctor</th>
-                            <th className="text-left px-5 py-3 font-medium">Fecha</th>
-                            <th className="text-left px-5 py-3 font-medium">Estado</th>
-                            <th className="text-right px-5 py-3 font-medium">Acciones</th>
+                            <th scope="col" className="text-left px-5 py-3 font-bold">Paciente</th>
+                            <th scope="col" className="text-left px-5 py-3 font-bold">Servicio</th>
+                            <th scope="col" className="text-left px-5 py-3 font-bold">Doctor</th>
+                            <th scope="col" className="text-left px-5 py-3 font-bold">Fecha</th>
+                            <th scope="col" className="text-left px-5 py-3 font-bold">Estado</th>
+                            <th scope="col" className="text-right px-5 py-3 font-bold">Cambiar estado</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-50">
@@ -63,9 +65,9 @@ export default function AppointmentsPage() {
                         )) : appointments.map((appt) => (
                             <tr key={appt.id} className="hover:bg-slate-50/50">
                                 <td className="px-5 py-3 text-sm font-medium text-slate-900">{appt.patient_name}</td>
-                                <td className="px-5 py-3 text-sm text-slate-500">{appt.service_name}</td>
-                                <td className="px-5 py-3 text-sm text-slate-500">{appt.doctor_name}</td>
-                                <td className="px-5 py-3 text-xs text-slate-500">
+                                <td className="px-5 py-3 text-sm text-slate-700">{appt.service_name}</td>
+                                <td className="px-5 py-3 text-sm text-slate-700">{appt.doctor_name}</td>
+                                <td className="px-5 py-3 text-sm text-slate-700">
                                     {appt.start_time && format(new Date(appt.start_time), "d MMM yyyy HH:mm", { locale: es })}
                                 </td>
                                 <td className="px-5 py-3">
@@ -74,9 +76,9 @@ export default function AppointmentsPage() {
                                     </span>
                                 </td>
                                 <td className="px-5 py-3 text-right">
-                                    <select value={appt.status}
+                                    <select value={appt.status} aria-label={`Estado de la cita de ${appt.patient_name}`}
                                         onChange={(e) => statusMut.mutate({ id: appt.id, status: e.target.value })}
-                                        className="text-xs border border-slate-200 rounded-lg px-2 py-1 focus:border-indigo-500 outline-none">
+                                        className="min-h-10 text-sm border border-slate-300 rounded-lg bg-white px-2 focus:border-indigo-600">
                                         <option value="pendiente">Pendiente</option>
                                         <option value="confirmada">Confirmada</option>
                                         <option value="completada">Completada</option>
@@ -90,14 +92,14 @@ export default function AppointmentsPage() {
             </div>
 
             {pagination && pagination.pages > 1 && (
-                <div className="mt-4 flex justify-center gap-2">
+                <nav aria-label="Páginas de citas" className="mt-4 flex justify-center gap-2">
                     {Array.from({ length: pagination.pages }, (_, i) => i + 1).map((p) => (
-                        <button key={p} onClick={() => setPage(p)}
-                            className={`px-3 py-1.5 rounded-lg text-sm font-medium ${p === page ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>
+                        <button key={p} type="button" onClick={() => setPage(p)} aria-current={p === page ? "page" : undefined} aria-label={`Página ${p}`}
+                            className={`min-h-11 min-w-11 rounded-full font-bold ${p === page ? "bg-indigo-700 text-white" : "text-slate-700 hover:bg-slate-100"}`}>
                             {p}
                         </button>
                     ))}
-                </div>
+                </nav>
             )}
         </div>
     );

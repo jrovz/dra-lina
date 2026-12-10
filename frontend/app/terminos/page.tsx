@@ -1,20 +1,19 @@
 export const metadata = {
-    title: "Términos y Condiciones",
+    title: "Términos y condiciones",
     description: "Términos y condiciones del consultorio de la Dra. Lina María Valencia Arias.",
 };
 
 export default function TerminosPage() {
     return (
-        <div className="pt-20 pb-12 md:pt-24 md:pb-16">
-            <div className="max-w-3xl mx-auto px-6">
-                <h1 className="text-3xl font-bold text-slate-900">
-                    Términos y Condiciones
+        <div className="pt-28 pb-16 md:pt-32 md:pb-24">
+            <div className="mx-auto max-w-[44rem] px-5 sm:px-6">
+                <h1 className="text-4xl font-extrabold tracking-tight text-slate-900">
+                    Términos y condiciones
                 </h1>
-                <div className="mt-3 w-16 h-1 bg-gradient-to-r from-indigo-500 to-violet-500 rounded-full" />
 
-                <div className="mt-8 space-y-6 text-slate-600 leading-relaxed">
+                <div className="mt-8 space-y-8 text-slate-700">
                     <section>
-                        <h2 className="text-xl font-bold text-slate-900 mb-3">
+                        <h2 className="text-xl font-extrabold text-slate-900 mb-2">
                             1. Información General
                         </h2>
                         <p>
@@ -26,7 +25,7 @@ export default function TerminosPage() {
                     </section>
 
                     <section>
-                        <h2 className="text-xl font-bold text-slate-900 mb-3">
+                        <h2 className="text-xl font-extrabold text-slate-900 mb-2">
                             2. Servicios Médicos
                         </h2>
                         <p>
@@ -38,7 +37,7 @@ export default function TerminosPage() {
                     </section>
 
                     <section>
-                        <h2 className="text-xl font-bold text-slate-900 mb-3">
+                        <h2 className="text-xl font-extrabold text-slate-900 mb-2">
                             3. Protección de Datos
                         </h2>
                         <p>
@@ -50,7 +49,7 @@ export default function TerminosPage() {
                     </section>
 
                     <section>
-                        <h2 className="text-xl font-bold text-slate-900 mb-3">
+                        <h2 className="text-xl font-extrabold text-slate-900 mb-2">
                             4. Cancelación de Citas
                         </h2>
                         <p>
@@ -61,7 +60,7 @@ export default function TerminosPage() {
                     </section>
 
                     <section>
-                        <h2 className="text-xl font-bold text-slate-900 mb-3">
+                        <h2 className="text-xl font-extrabold text-slate-900 mb-2">
                             5. Contacto
                         </h2>
                         <p>
