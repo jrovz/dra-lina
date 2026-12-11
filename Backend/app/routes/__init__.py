@@ -1,6 +1,3 @@
 """
-Routes package initialization.
+Routes package: la API JSON (auth + api_v1). El frontend es la app Next.js en /frontend.
 """
-from .public import public_bp
-from .admin import admin_bp
-from .api import api_bp

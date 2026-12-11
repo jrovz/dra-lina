@@ -36,19 +36,19 @@ export default function ServicesPage() {
                 <form onSubmit={(e) => { e.preventDefault(); createMut.mutate(); }}
                     className="mt-4 bg-white rounded-2xl border border-slate-100 p-5 flex flex-wrap gap-4 items-end">
                     <div className="flex-1 min-w-[200px]">
-                        <label className="block text-xs font-medium text-slate-600 mb-1">Nombre</label>
-                        <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required
-                            className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:border-indigo-500 outline-none" />
+                        <label htmlFor="svc-nombre" className="block text-sm font-bold text-slate-700 mb-1">Nombre</label>
+                        <input id="svc-nombre" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required
+                            className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:border-indigo-600 outline-none" />
                     </div>
                     <div className="w-32">
-                        <label className="block text-xs font-medium text-slate-600 mb-1">Precio ($)</label>
-                        <input type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required
-                            className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:border-indigo-500 outline-none" />
+                        <label htmlFor="svc-precio" className="block text-sm font-bold text-slate-700 mb-1">Precio (COP)</label>
+                        <input id="svc-precio" type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required
+                            className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:border-indigo-600 outline-none" />
                     </div>
                     <div className="w-32">
-                        <label className="block text-xs font-medium text-slate-600 mb-1">Duración (min)</label>
-                        <input type="number" value={form.duration_minutes} onChange={(e) => setForm({ ...form, duration_minutes: e.target.value })}
-                            className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:border-indigo-500 outline-none" />
+                        <label htmlFor="svc-duracion" className="block text-sm font-bold text-slate-700 mb-1">Duración (minutos)</label>
+                        <input id="svc-duracion" type="number" value={form.duration_minutes} onChange={(e) => setForm({ ...form, duration_minutes: e.target.value })}
+                            className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:border-indigo-600 outline-none" />
                     </div>
                     <button type="submit" disabled={createMut.isPending}
                         className="px-6 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50">
@@ -59,7 +59,7 @@ export default function ServicesPage() {
 
             <div className="mt-6 bg-white rounded-2xl border border-slate-100 overflow-x-auto">
                 <table className="w-full min-w-[500px]">
-                    <thead className="bg-slate-50 text-xs text-slate-500 uppercase tracking-wide">
+                    <thead className="bg-slate-50 text-xs text-slate-600 uppercase tracking-wide">
                         <tr>
                             <th className="text-left px-5 py-3 font-medium">Servicio</th>
                             <th className="text-left px-5 py-3 font-medium">Duración</th>
@@ -73,11 +73,11 @@ export default function ServicesPage() {
                         )) : services.map((svc) => (
                             <tr key={svc.id} className="hover:bg-slate-50/50">
                                 <td className="px-5 py-3 text-sm font-medium text-slate-900">{svc.name}</td>
-                                <td className="px-5 py-3 text-sm text-slate-500">{svc.duration_minutes} min</td>
+                                <td className="px-5 py-3 text-sm text-slate-600">{svc.duration_minutes} min</td>
                                 <td className="px-5 py-3 text-sm font-semibold text-indigo-600">${svc.price.toLocaleString()}</td>
                                 <td className="px-5 py-3 text-right">
-                                    <button onClick={() => { if (confirm(`¿Eliminar "${svc.name}"?`)) deleteMut.mutate(svc.id); }}
-                                        className="text-xs text-red-500 hover:text-red-700 font-medium">Eliminar</button>
+                                    <button type="button" aria-label={`Eliminar ${svc.name}`} onClick={() => { if (confirm(`¿Eliminar "${svc.name}"?`)) deleteMut.mutate(svc.id); }}
+                                        className="min-h-10 text-sm font-bold text-red-700 hover:text-red-800">Eliminar</button>
                                 </td>
                             </tr>
                         ))}

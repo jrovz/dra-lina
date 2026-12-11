@@ -1,0 +1,6 @@
+# Herramientas de desarrollo y auditoría (no van a producción).
+# Para actualizar el lock:  pip-compile requirements-dev.in -o requirements-dev.txt
+-c requirements.txt
+pytest
+pip-tools
+pip-audit

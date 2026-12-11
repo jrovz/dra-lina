@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { login } from "@/lib/api";
+import { login, ApiError } from "@/lib/api";
 import { useAuthStore } from "@/lib/store";
 
 export default function LoginPage() {
@@ -16,50 +16,59 @@ export default function LoginPage() {
     async function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
         setError("");
+        if (!username.trim() || !password) {
+            setError("Escribe tu usuario y tu contraseña.");
+            return;
+        }
         setLoading(true);
-
         try {
-            const res = await login(username, password);
+            const res = await login(username.trim(), password);
+            if (res.user.role !== "admin") {
+                setError("Esta cuenta no tiene acceso al panel de administración.");
+                return;
+            }
             setAuth(res.user, res.access_token, res.refresh_token);
             router.push("/dashboard");
-        } catch {
-            setError("Credenciales inválidas");
+        } catch (err) {
+            setError(
+                err instanceof ApiError && err.status === 429
+                    ? "Demasiados intentos. Espera un minuto y vuelve a intentarlo."
+                    : "Usuario o contraseña incorrectos."
+            );
         } finally {
             setLoading(false);
         }
     }
 
-    return (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 px-6">
-            <div className="w-full max-w-sm">
-                <div className="text-center mb-8">
-                    <h1 className="text-3xl font-bold text-white">Dra. Lina</h1>
-                    <p className="mt-1 text-indigo-300 text-sm">Panel de Administración</p>
-                </div>
+    const field = "mt-2 w-full min-h-12 rounded-xl border border-slate-300 bg-white px-4 text-slate-900 focus:border-indigo-600";
 
-                <form onSubmit={handleSubmit} className="bg-white/5 backdrop-blur-xl rounded-2xl border border-white/10 p-6 space-y-4">
+    return (
+        <div className="flex min-h-screen items-center justify-center bg-slate-50 px-5">
+            <div className="w-full max-w-sm">
+                <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Panel de la Dra. Lina</h1>
+                <p className="mt-2 text-slate-600">Inicia sesión para gestionar citas, horarios y el blog.</p>
+
+                <form onSubmit={handleSubmit} noValidate className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                     <div>
-                        <label className="block text-xs font-medium text-indigo-200 mb-1">Usuario</label>
-                        <input
-                            type="text" value={username} onChange={(e) => setUsername(e.target.value)}
-                            className="w-full px-4 py-2.5 rounded-xl bg-white/10 border border-white/10 text-white placeholder-white/30 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20 outline-none"
-                            placeholder="admin"
-                        />
+                        <label htmlFor="usuario" className="block font-bold text-slate-900">Usuario</label>
+                        <input id="usuario" type="text" autoComplete="username" value={username}
+                            onChange={(e) => setUsername(e.target.value)} className={field}
+                            aria-describedby={error ? "error-login" : undefined} />
                     </div>
-                    <div>
-                        <label className="block text-xs font-medium text-indigo-200 mb-1">Contraseña</label>
-                        <input
-                            type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-                            className="w-full px-4 py-2.5 rounded-xl bg-white/10 border border-white/10 text-white placeholder-white/30 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20 outline-none"
-                            placeholder="••••••••"
-                        />
+                    <div className="mt-5">
+                        <label htmlFor="clave" className="block font-bold text-slate-900">Contraseña</label>
+                        <input id="clave" type="password" autoComplete="current-password" value={password}
+                            onChange={(e) => setPassword(e.target.value)} className={field}
+                            aria-describedby={error ? "error-login" : undefined} />
                     </div>
-                    {error && <p className="text-red-400 text-sm">{error}</p>}
-                    <button
-                        type="submit" disabled={loading}
-                        className="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 text-white font-semibold hover:shadow-lg hover:shadow-indigo-500/25 disabled:opacity-50 transition-all"
-                    >
-                        {loading ? "Ingresando..." : "Iniciar Sesión"}
+                    {error && (
+                        <p id="error-login" role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 font-medium text-red-800">
+                            {error}
+                        </p>
+                    )}
+                    <button type="submit" disabled={loading}
+                        className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 font-bold text-white hover:from-indigo-700 hover:to-violet-700 disabled:opacity-60">
+                        {loading ? "Entrando…" : "Iniciar sesión"}
                     </button>
                 </form>
             </div>

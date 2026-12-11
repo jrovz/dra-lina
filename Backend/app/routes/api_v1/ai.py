@@ -1,21 +1,21 @@
 """
 AI API v1 endpoints with rate limiting and async task support.
-All endpoints require JWT authentication.
+All endpoints require an admin JWT.
 """
 import logging
 from flask import request, jsonify
-from flask_jwt_extended import jwt_required
 from . import api_v1_bp
 from app.extensions import limiter
+from app.security import admin_required
 
 logger = logging.getLogger(__name__)
 
 
 @api_v1_bp.route('/ai/research', methods=['POST'])
-@jwt_required()
+@admin_required
 @limiter.limit('10/hour')
 def ai_research():
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     topic = data.get('topic', '')
     model = data.get('model', 'gpt-4o')
     async_mode = data.get('async', False)
@@ -34,10 +34,10 @@ def ai_research():
 
 
 @api_v1_bp.route('/ai/generate-draft', methods=['POST'])
-@jwt_required()
+@admin_required
 @limiter.limit('10/hour')
 def ai_generate_draft():
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     topic = data.get('topic', '')
     model = data.get('model', 'gpt-4o')
     research = data.get('research')
@@ -57,10 +57,10 @@ def ai_generate_draft():
 
 
 @api_v1_bp.route('/ai/generate-image', methods=['POST'])
-@jwt_required()
+@admin_required
 @limiter.limit('5/hour')
 def ai_generate_image():
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     title = data.get('title', '')
     model = data.get('model', 'dall-e-3')
     async_mode = data.get('async', False)
@@ -77,15 +77,16 @@ def ai_generate_image():
     image_url = generate_featured_image(title, model=model)
 
     if image_url.startswith('error:'):
-        return jsonify({'error': image_url}), 500
+        logger.error("Image generation failed: %s", image_url)
+        return jsonify({'error': 'No se pudo generar la imagen. Inténtalo de nuevo.'}), 502
     return jsonify({'image_url': image_url})
 
 
 @api_v1_bp.route('/ai/refine-block', methods=['POST'])
-@jwt_required()
+@admin_required
 @limiter.limit('30/hour')
 def ai_refine_block():
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     content = data.get('content', '')
     action = data.get('action', 'expand')
     context = data.get('context', '')
@@ -98,15 +99,16 @@ def ai_refine_block():
     result = refine_block_content(content, action, context, model=model)
 
     if result.startswith('Error:'):
-        return jsonify({'error': result}), 500
+        logger.error("Refine block failed: %s", result)
+        return jsonify({'error': 'No se pudo procesar el bloque. Inténtalo de nuevo.'}), 502
     return jsonify({'refined_content': result})
 
 
 @api_v1_bp.route('/ai/seo-analyze', methods=['POST'])
-@jwt_required()
+@admin_required
 @limiter.limit('30/hour')
 def ai_seo_analyze():
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     title = data.get('title', '')
     content = data.get('content', '')
     keywords = data.get('keywords', [])

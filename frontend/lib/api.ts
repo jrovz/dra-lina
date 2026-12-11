@@ -83,9 +83,11 @@ async function tryRefreshToken(): Promise<boolean> {
 
 export class ApiError extends Error {
     status: number;
+    body: string;
     constructor(status: number, body: string) {
         super(`API Error ${status}: ${body}`);
         this.status = status;
+        this.body = body;
     }
 }
 
@@ -93,7 +95,8 @@ export class ApiError extends Error {
 
 import type {
     PaginatedResponse, ApiResponse, BlogPostListItem, BlogPost,
-    Doctor, Service, LoginResponse, DashboardStats, Appointment, TaskStatus
+    Doctor, Service, LoginResponse, DashboardStats, Appointment, TaskStatus,
+    NextSlot, DaySchedule
 } from './types';
 
 export async function fetchPosts(page = 1, category?: string) {
@@ -110,6 +113,10 @@ export async function fetchDoctors() {
     return request<ApiResponse<Doctor[]>>('/api/v1/doctors');
 }
 
+export async function fetchNextSlot() {
+    return request<ApiResponse<NextSlot | null>>('/api/v1/next-slot');
+}
+
 export async function fetchDoctorSlots(doctorId: number, date: string, serviceId: number) {
     const params = new URLSearchParams({ date, service_id: String(serviceId) });
     return request<ApiResponse<string[]>>(`/api/v1/doctors/${doctorId}/slots?${params}`);
@@ -123,7 +130,7 @@ export async function createAppointment(data: {
     name: string; document_id: string; phone: string; age: number;
     email?: string; service_id: number; doctor_id: number; date: string; time: string;
 }) {
-    return request<{ data: Appointment; confirmation_token: string }>('/api/v1/appointments', {
+    return request<{ data: Appointment }>('/api/v1/appointments', {
         method: 'POST', body: JSON.stringify(data),
     });
 }
@@ -137,7 +144,12 @@ export async function login(username: string, password: string) {
 }
 
 export async function logout() {
-    return request<{ message: string }>('/api/v1/auth/logout', { method: 'DELETE' });
+    // Se envía también el refresh token para que el servidor lo revoque.
+    const refresh_token = localStorage.getItem('refresh_token');
+    return request<{ message: string }>('/api/v1/auth/logout', {
+        method: 'DELETE',
+        body: JSON.stringify({ refresh_token }),
+    });
 }
 
 export async function fetchMe() {
@@ -247,4 +259,28 @@ export async function aiSeoAnalyze(title: string, content: string, keywords: str
 
 export async function fetchTaskStatus(taskId: string) {
     return request<TaskStatus>(`/api/v1/tasks/${taskId}`);
+}
+
+// --- Horarios de médicos (admin) ---
+
+export async function fetchDoctorSchedule(doctorId: number) {
+    return request<ApiResponse<DaySchedule[]>>(`/api/v1/admin/doctors/${doctorId}/schedule`);
+}
+
+export async function updateDoctorSchedule(doctorId: number, days: DaySchedule[]) {
+    return request<ApiResponse<DaySchedule[]>>(`/api/v1/admin/doctors/${doctorId}/schedule`, {
+        method: 'PUT', body: JSON.stringify({ days }),
+    });
+}
+
+/** Mensaje legible de un error de la API (el backend responde {"error": "..."}). */
+export function apiErrorMessage(err: unknown, fallback = 'Algo salió mal. Inténtalo de nuevo.'): string {
+    if (err instanceof ApiError) {
+        if (err.status === 429) return 'Demasiadas solicitudes. Espera unos minutos e inténtalo de nuevo.';
+        try {
+            const body = JSON.parse(err.body);
+            if (body && typeof body.error === 'string') return body.error;
+        } catch { /* cuerpo no JSON */ }
+    }
+    return fallback;
 }

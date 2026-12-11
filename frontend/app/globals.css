@@ -1,34 +1,106 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
-:root {
-  --font-body: "Outfit", sans-serif;
+/*
+ * Sistema visual de la web de la Dra. Lina.
+ * Paleta del cliente: índigo + violeta sobre blancos y grises pizarra (tonos tranquilos).
+ * El degradado índigo→violeta se reserva para la acción principal ("Agendar cita").
+ */
+@theme {
+  --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
+
+  /* Escala tipográfica (razón ~1.25, base 17px para lectura cómoda) */
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.65;
+  --text-lg: 1.1875rem;
+  --text-lg--line-height: 1.6;
+
+  --color-surface: #ffffff;
+  --color-canvas: var(--color-slate-50);
+  --color-ink: var(--color-slate-900);
+  --color-ink-soft: var(--color-slate-600);
+  --color-rule: var(--color-slate-200);
+  --color-brand: var(--color-indigo-700);
+  --color-brand-strong: var(--color-indigo-800);
+  --color-brand-tint: var(--color-indigo-50);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem; /* la cabecera es fija */
 }
 
 body {
-  font-family: var(--font-body);
+  background: var(--color-surface);
+  color: var(--color-ink);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "ss01";
 }
 
-/* Smooth scrolling */
-html {
-  scroll-behavior: smooth;
+/* Foco visible y consistente en toda la web (WCAG 2.4.7) */
+:focus-visible {
+  outline: 3px solid var(--color-indigo-600);
+  outline-offset: 2px;
+  border-radius: 0.375rem;
 }
 
-/* Page transitions */
-main {
-  animation: fadeIn 0.3s ease-out;
+.on-dark :focus-visible,
+.on-dark:focus-visible {
+  outline-color: #ffffff;
 }
 
-@keyframes fadeIn {
+/* Enlace para saltar al contenido: oculto hasta recibir foco (WCAG 2.4.1) */
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  z-index: 100;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  background: var(--color-ink);
+  color: #fff;
+  font-weight: 700;
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+/* Respeta "reducir movimiento" del sistema */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Barrido del abanico de ecografía en la portada: la única animación automática */
+@keyframes sweep {
   from {
+    transform: rotate(-38deg);
     opacity: 0;
-    transform: translateY(8px);
+  }
+
+  15% {
+    opacity: 1;
   }
 
   to {
-    opacity: 1;
-    transform: translateY(0);
+    transform: rotate(38deg);
+    opacity: 0;
   }
+}
+
+.scan-sweep {
+  transform-origin: 50% 0%;
+  animation: sweep 2.4s cubic-bezier(0.45, 0, 0.25, 1) 0.4s 1 both;
 }

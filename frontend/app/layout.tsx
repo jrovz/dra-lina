@@ -1,13 +1,19 @@
 import type { Metadata, Viewport } from "next";
-import { Outfit } from "next/font/google";
+import { Atkinson_Hyperlegible_Next } from "next/font/google";
 import "./globals.css";
 import Header from "@/components/public/Header";
 import Footer from "@/components/public/Footer";
 import { QueryProvider } from "@/components/QueryProvider";
 
-const outfit = Outfit({
+// Tipografía diseñada para máxima legibilidad (Braille Institute): público amplio, también con baja visión.
+const atkinson = Atkinson_Hyperlegible_Next({
   subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700", "800"],
+  weight: ["400", "500", "700", "800"],
+  variable: "--font-atkinson",
+  display: "swap",
+  // next/font no trae métricas de esta familia: fallback explícito para evitar el aviso
+  adjustFontFallback: false,
+  fallback: ["system-ui", "Segoe UI", "Arial", "sans-serif"],
 });
 
 export const metadata: Metadata = {
@@ -28,6 +34,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
+  themeColor: "#ffffff",
 };
 
 export default function RootLayout({
@@ -36,11 +43,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es">
-      <body className={outfit.className}>
+    <html lang="es" className={atkinson.variable}>
+      <body className="font-sans">
+        <a href="#contenido" className="skip-link">Saltar al contenido</a>
         <QueryProvider>
           <Header />
-          <main className="min-h-screen">{children}</main>
+          <main id="contenido" tabIndex={-1} className="min-h-screen focus:outline-none">
+            {children}
+          </main>
           <Footer />
         </QueryProvider>
       </body>

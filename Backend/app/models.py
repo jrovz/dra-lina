@@ -1,7 +1,6 @@
 """
 Modelos de SQLAlchemy para la aplicación de la Dra. Lina.
 """
-from flask_login import UserMixin
 from datetime import datetime, timezone
 from .extensions import db
 
@@ -16,12 +15,12 @@ class AppointmentStatus:
     ALL = [PENDING, CONFIRMED, CANCELLED, COMPLETED, NO_SHOW]
 
 
-class User(UserMixin, db.Model):
+class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(80), unique=True, nullable=False)
     password_hash = db.Column(db.String(200), nullable=False)
     email = db.Column(db.String(120), unique=True, nullable=True)
-    role = db.Column(db.String(20), default='admin')
+    role = db.Column(db.String(20), default='doctor')  # mínimo privilegio; los admin se crean con `flask create-admin`
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
 
@@ -55,6 +54,15 @@ class Appointment(db.Model):
     doctor = db.relationship('User', foreign_keys=[doctor_id], backref='doctor_appointments')
     service = db.relationship('Service')
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+
+    __table_args__ = (
+        # Un médico no puede tener dos citas activas que empiecen a la misma hora
+        db.Index(
+            'uq_appointment_doctor_start_active', 'doctor_id', 'start_time', unique=True,
+            postgresql_where=db.text("status != 'cancelada'"),
+            sqlite_where=db.text("status != 'cancelada'"),
+        ),
+    )
 
 
 class BlogPost(db.Model):
@@ -91,3 +99,16 @@ class WorkSchedule(db.Model):
     is_active = db.Column(db.Boolean, default=True)
     doctor = db.relationship('User', backref='work_schedules')
 
+
+
+class RevokedToken(db.Model):
+    """JTI de tokens JWT revocados (logout). Persistente y compartido entre workers."""
+    id = db.Column(db.Integer, primary_key=True)
+    jti = db.Column(db.String(36), unique=True, nullable=False, index=True)
+    token_type = db.Column(db.String(10), nullable=False)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+
+    @classmethod
+    def is_revoked(cls, jti):
+        return db.session.query(cls.id).filter_by(jti=jti).first() is not None

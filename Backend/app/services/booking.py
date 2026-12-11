@@ -1,16 +1,23 @@
 """
 Servicios de lógica de reservas.
 """
-import os
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from flask import current_app
 
 
-def get_available_slots(doctor_id, date_obj, duration_minutes):
+def clinic_now():
+    """Hora actual en la zona de la clínica, naive (igual que se guardan las citas)."""
+    return datetime.now(ZoneInfo(current_app.config['CLINIC_TIMEZONE'])).replace(tzinfo=None)
+
+
+def get_available_slots(doctor_id, date_obj, duration_minutes, now=None):
     """
     Genera una lista de horarios de inicio disponibles (formato HH:MM)
-    para un doctor y fecha específicos.
+    para un doctor y fecha específicos. Omite las horas que ya pasaron.
     """
-    from app.models import Appointment, WorkSchedule
+    from app.models import Appointment, AppointmentStatus, WorkSchedule
 
     day_of_week = date_obj.weekday()
 
@@ -28,11 +35,12 @@ def get_available_slots(doctor_id, date_obj, duration_minutes):
 
     appointments = Appointment.query.filter(
         Appointment.doctor_id == doctor_id,
-        Appointment.status != 'cancelada',
+        Appointment.status != AppointmentStatus.CANCELLED,
         Appointment.start_time >= start_work,
         Appointment.start_time < end_work
     ).all()
 
+    now = now or clinic_now()
     available_slots = []
     current_time = start_work
     delta_15min = timedelta(minutes=15)
@@ -52,7 +60,7 @@ def get_available_slots(doctor_id, date_obj, duration_minutes):
                 is_free = False
                 break
 
-        if is_free:
+        if is_free and proposed_start > now:
             available_slots.append(proposed_start.strftime('%H:%M'))
 
         current_time += delta_15min
@@ -60,17 +68,20 @@ def get_available_slots(doctor_id, date_obj, duration_minutes):
     return available_slots
 
 
-def check_availability(service_id, start_time, duration_minutes):
+def check_availability(doctor_id, start_time, duration_minutes):
     """
-    Verifica si un horario específico está disponible.
+    Verifica que el médico no tenga otra cita (no cancelada) que se solape.
     """
-    from app.models import Appointment
+    from app.models import Appointment, AppointmentStatus
 
     end_time = start_time + timedelta(minutes=duration_minutes)
+    window_start = start_time - timedelta(hours=24)  # ninguna cita dura más de un día
 
     overlapping = Appointment.query.filter(
-        Appointment.status != 'cancelada',
-        Appointment.start_time < end_time
+        Appointment.doctor_id == doctor_id,
+        Appointment.status != AppointmentStatus.CANCELLED,
+        Appointment.start_time < end_time,
+        Appointment.start_time >= window_start,
     ).all()
 
     for appt in overlapping:
@@ -83,23 +94,20 @@ def check_availability(service_id, start_time, duration_minutes):
     return True
 
 
-def generate_confirmation_token(email):
-    """Genera un token de confirmación para el email."""
-    from itsdangerous import URLSafeTimedSerializer
-    serializer = URLSafeTimedSerializer(os.getenv('SECRET_KEY'))
-    return serializer.dumps(email, salt='email-confirm-salt')
+def validate_booking(doctor_id, service, start_time, now=None):
+    """
+    Reglas de negocio de una reserva pública. Devuelve (mensaje, status) si no es válida, o None.
+    """
+    from app.extensions import db
+    from app.models import User
 
-
-def confirm_token(token, expiration=3600):
-    """Verifica y decodifica un token de confirmación."""
-    from itsdangerous import URLSafeTimedSerializer
-    serializer = URLSafeTimedSerializer(os.getenv('SECRET_KEY'))
-    try:
-        email = serializer.loads(
-            token,
-            salt='email-confirm-salt',
-            max_age=expiration
-        )
-    except Exception:
-        return False
-    return email
+    now = now or clinic_now()
+    doctor = db.session.get(User, doctor_id)
+    if not doctor or doctor.role != 'doctor':
+        return 'Médico no encontrado', 404
+    if start_time <= now:
+        return 'La cita debe ser en una fecha y hora futuras', 400
+    slots = get_available_slots(doctor_id, start_time.date(), service.duration_minutes, now=now)
+    if start_time.strftime('%H:%M') not in slots:
+        return 'El horario seleccionado no está disponible', 409
+    return None

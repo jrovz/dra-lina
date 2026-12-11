@@ -220,6 +220,20 @@ def refine_block_content(content: str, action: str, context: str = "", model: st
         return f"Error: {str(e)}"
 
 
+def _save_generated_image(data: bytes) -> str:
+    """Guarda la imagen en GENERATED_IMAGES_DIR y devuelve la URL pública (/api/v1/media/...)."""
+    import uuid
+    from datetime import datetime
+    from app.media import generated_images_dir
+
+    filename = f"gen_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}.png"
+    directory = generated_images_dir()
+    os.makedirs(directory, exist_ok=True)
+    with open(os.path.join(directory, filename), "wb") as f:
+        f.write(data)
+    return f"/api/v1/media/{filename}"
+
+
 def generate_featured_image(title: str, model: str = "dall-e-3") -> str:
     """
     Genera imagen. Mantenemos la lógica original pero usamos los clientes centralizados donde sea posible.
@@ -262,24 +276,11 @@ def generate_featured_image(title: str, model: str = "dall-e-3") -> str:
             if not image_data:
                 return "error: No se recibió imagen de Gemini."
 
-            # Guardar
-            import uuid
-            from datetime import datetime
-            
-            filename = f"gen_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}.png"
-            save_path = os.path.join("static", "generated_images", filename)
-            os.makedirs(os.path.dirname(save_path), exist_ok=True)
-            
-            with open(save_path, "wb") as f:
-                f.write(image_data)
-                
-            return f"/static/generated_images/{filename}"
+            return _save_generated_image(image_data)
 
         else:
             # OpenAI DALL-E 3 - Ahora descargamos y guardamos localmente para consistencia
-            import uuid
             import requests
-            from datetime import datetime
             from openai import OpenAI
             
             client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
@@ -296,14 +297,7 @@ def generate_featured_image(title: str, model: str = "dall-e-3") -> str:
             # Descargar imagen y guardar localmente
             img_response = requests.get(image_url, timeout=30)
             if img_response.status_code == 200:
-                filename = f"gen_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}.png"
-                save_path = os.path.join("static", "generated_images", filename)
-                os.makedirs(os.path.dirname(save_path), exist_ok=True)
-                
-                with open(save_path, "wb") as f:
-                    f.write(img_response.content)
-                    
-                return f"/static/generated_images/{filename}"
+                return _save_generated_image(img_response.content)
             else:
                 return f"error: No se pudo descargar la imagen de DALL-E"
 

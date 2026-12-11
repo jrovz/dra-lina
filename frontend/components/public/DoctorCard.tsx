@@ -1,29 +1,24 @@
 import Link from "next/link";
 import type { Doctor } from "@/lib/types";
 
-export default function DoctorCard({ doctor }: { doctor: Doctor }) {
+/** Ficha de un médico. `headingLevel` permite mantener la jerarquía de títulos de cada página. */
+export default function DoctorCard({ doctor, headingLevel = "h3" }: { doctor: Doctor; headingLevel?: "h2" | "h3" }) {
+    const Heading = headingLevel;
+    const initial = doctor.name.replace(/^Dra?\.\s*/, "").charAt(0);
     return (
-        <div className="group relative bg-white rounded-2xl border border-slate-100 p-6 hover:shadow-xl hover:shadow-indigo-500/5 hover:-translate-y-1 transition-all duration-300">
-            <div
-                className="w-16 h-16 rounded-2xl flex items-center justify-center text-white text-2xl font-bold shadow-lg"
-                style={{ background: doctor.color }}
-            >
-                {doctor.name.charAt(0)}
+        <article className="flex h-full gap-5 rounded-2xl border border-slate-200 bg-white p-6">
+            <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xl font-extrabold text-indigo-700">
+                {initial}
+            </span>
+            <div>
+                <Heading className="text-lg font-bold text-slate-900">{doctor.name}</Heading>
+                <p className="font-medium text-indigo-700">{doctor.specialty}</p>
+                {doctor.bio && <p className="mt-2 text-slate-600">{doctor.bio}</p>}
+                <Link href={`/reservar?doctor=${doctor.id}`}
+                    className="mt-3 inline-flex items-center min-h-11 font-bold text-indigo-700 underline-offset-4 hover:underline">
+                    Agendar con {doctor.name}
+                </Link>
             </div>
-            <h3 className="mt-4 text-lg font-bold text-slate-900">{doctor.name}</h3>
-            <p className="text-sm font-medium text-indigo-600">{doctor.specialty}</p>
-            {doctor.bio && (
-                <p className="mt-3 text-sm text-slate-500 line-clamp-3 leading-relaxed">
-                    {doctor.bio}
-                </p>
-            )}
-            <Link
-                href="/reservar"
-                className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-indigo-600 hover:text-indigo-800 transition-colors"
-            >
-                Agendar con {doctor.name.split(" ")[0]}
-                <span className="group-hover:translate-x-1 transition-transform">→</span>
-            </Link>
-        </div>
+        </article>
     );
 }

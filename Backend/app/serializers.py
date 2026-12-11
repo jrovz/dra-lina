@@ -2,6 +2,7 @@
 Marshmallow schemas for consistent API serialization.
 """
 from marshmallow import Schema, fields
+from app.security import sanitize_html
 
 
 class PaginationSchema(Schema):
@@ -31,7 +32,8 @@ class BlogPostSchema(Schema):
     id = fields.Integer(dump_only=True)
     title = fields.String(required=True)
     slug = fields.String()
-    content = fields.String()
+    # Se sanitiza también al leer, para cubrir contenido guardado antes del filtro.
+    content = fields.Function(lambda post: sanitize_html(post.content))
     featured_image_url = fields.String()
     seo_keywords = fields.String()
     references = fields.String()

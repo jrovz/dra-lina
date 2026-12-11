@@ -97,3 +97,19 @@ export interface TaskStatus {
     result?: unknown;
     error?: string;
 }
+
+export interface NextSlot {
+    date: string;      // YYYY-MM-DD
+    time: string;      // HH:MM
+    doctor_id: number;
+    doctor_name: string;
+    service_id: number;
+    service_name: string;
+}
+
+export interface DaySchedule {
+    day_of_week: number;   // 0 = lunes
+    is_active: boolean;
+    start_time: string | null;
+    end_time: string | null;
+}

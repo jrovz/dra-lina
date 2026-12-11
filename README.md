@@ -1,10 +1,10 @@
 # Dra. Lina Web Platform
 
-Plataforma web para la Dra. Lina, desarrollada con **Flask**. Esta aplicación gestiona citas médicas y cuenta con un **Estudio de Contenido impulsado por IA** para la generación automatizada de artículos de blog educativos sobre salud familiar.
+Plataforma web para la Dra. Lina, desarrollada con una API en **Flask** y una web en **Next.js**. Esta aplicación gestiona citas médicas y cuenta con un **Estudio de Contenido impulsado por IA** para la generación automatizada de artículos de blog educativos sobre salud familiar.
 
 ## 🚀 Características Principales
 
-*   **Gestión de Citas**: Sistema de reservas para pacientes (lógica en `utils/booking_logic.py`).
+*   **Gestión de Citas**: Sistema de reservas para pacientes (lógica en `Backend/app/services/booking.py`).
 *   **Gestión de Contenidos (Blog)**: Editor de blog con soporte de IA.
 *   **Agente de Investigación IA**: Utiliza **LangChain** y **LangGraph** para investigar temas médicos, generar estructuras y redactar borradores completos.
 *   **Generación de Imágenes**: Integración con DALL-E 3 y Google Imagen 3.
@@ -27,21 +27,25 @@ Plataforma web para la Dra. Lina, desarrollada con **Flask**. Esta aplicación g
 
 ### 2. Instalación
 
-Clona el repositorio y crea un entorno virtual:
+Clona el repositorio y crea un entorno virtual en `Backend/` (Python 3.12):
 
 ```bash
-git clone <url-del-repo>
-cd dra-lina-web
+git clone https://github.com/jrovz/dra-lina
+cd dra-lina/Backend
 python -m venv .venv
-.\.venv\Scripts\activate  # Windows
-# source .venv/bin/activate # Mac/Linux
+source .venv/bin/activate     # Mac/Linux
+# .\.venv\Scripts\activate   # Windows
 ```
 
-Instala las dependencias:
+Instala las dependencias con las versiones fijadas:
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements.txt        # producción
+pip install -r requirements-dev.txt    # desarrollo: pytest, pip-tools, pip-audit
 ```
+
+Las dependencias directas se declaran en `requirements.in` / `requirements-dev.in`;
+los `.txt` son archivos de bloqueo generados con `pip-compile` y no se editan a mano.
 
 ### 3. Configuración (.env)
 
@@ -68,21 +72,35 @@ GEMINI_API_KEY=AIzaSy...
 
 ### 4. Ejecución
 
-Inicializa la base de datos (si es la primera vez):
+El backend es una API JSON (`Backend/`) y la web es la app Next.js (`frontend/`).
+
+Variables obligatorias en producción (la app no arranca sin ellas): `SECRET_KEY`, `JWT_SECRET_KEY`,
+`DATABASE_URL` y `CORS_ORIGINS`. Sin `FLASK_ENV` se usa la configuración de producción;
+en local pon `FLASK_ENV=development` en `Backend/.env`.
+
+Desde `Backend/`:
 
 ```bash
-flask db upgrade
-# Opcional: Poblar datos de prueba
-python seed_data.py
+flask db upgrade          # crea o actualiza las tablas
+flask create-admin        # crea el usuario administrador (pide la contraseña, mínimo 12 caracteres)
+python seed_data.py       # opcional, solo desarrollo: servicios, médicos, horarios y artículos de ejemplo
+flask run --debug         # API en http://localhost:5000
 ```
 
-Ejecuta el servidor de desarrollo:
+Otras variables: `CLINIC_TIMEZONE` (por defecto `America/Bogota`; las citas se guardan en esa hora local)
+y `PROXY_COUNT`, el número de proxies de confianza delante de Flask (Next.js, Nginx) para que los límites
+de peticiones usen la IP real del cliente. En local vale 1 (el proxy de `next dev`); en producción ajústalo
+a tu despliegue y no lo subas si Flask queda expuesto directamente.
+
+`flask create-admin --reset-password` cambia la contraseña de un administrador existente.
+Para uso no interactivo (CI, pruebas e2e) la contraseña se puede pasar en `ADMIN_PASSWORD`.
+
+Desde `frontend/`:
 
 ```bash
-flask run --debug
+npm install
+npm run dev               # web en http://localhost:3000 (proxy de /api al backend)
 ```
-
-Accede a `http://localhost:5000`.
 
 ## 🤖 Módulos de IA (`utils/`)
 
@@ -96,5 +114,5 @@ El núcleo de inteligencia artificial ha sido refactorizado para usar patrones r
 ## 🤝 Contribuir
 
 1.  Usa siempre el entorno virtual.
-2.  Si añades nuevas dependencias, actualiza `requirements.txt`.
+2.  Si añades una dependencia, agrégala a `Backend/requirements.in` y regenera el bloqueo con `pip-compile requirements.in -o requirements.txt`. Antes de desplegar, ejecuta `pip-audit -r requirements.txt` y `npm audit` en `frontend/`.
 3.  Para nuevas funcionalidades de IA, sigue la guía en `.agent/skills/langchain-langgraph-expert`.

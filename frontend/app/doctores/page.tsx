@@ -1,9 +1,10 @@
 import { fetchDoctors } from "@/lib/api";
 import DoctorCard from "@/components/public/DoctorCard";
+import { StaggerContainer, StaggerItem } from "@/components/animations/AnimatedSection";
 import type { Doctor } from "@/lib/types";
 
 export const metadata = {
-    title: "Nuestros Doctores",
+    title: "Médicos",
     description: "Conoce al equipo médico del consultorio de la Dra. Lina en Rovira, Tolima.",
 };
 
@@ -16,25 +17,21 @@ export default async function DoctoresPage() {
     } catch { /* API unavailable */ }
 
     return (
-        <div className="pt-20 pb-12 md:pt-24 md:pb-16">
-            <div className="max-w-6xl mx-auto px-6">
-                <h1 className="text-3xl md:text-4xl font-bold text-slate-900">
-                    Nuestro Equipo Médico
-                </h1>
-                <p className="mt-3 text-slate-500 text-lg">
-                    Profesionales comprometidos con tu salud y bienestar.
+        <div className="pt-28 pb-16 md:pt-32 md:pb-24">
+            <div className="mx-auto max-w-6xl px-5 sm:px-6">
+                <h1 className="text-4xl font-extrabold tracking-tight text-slate-900">Médicos</h1>
+                <p className="mt-3 max-w-2xl text-lg text-slate-600">
+                    Quiénes atienden en el consultorio y en qué se especializan.
                 </p>
 
                 {doctors.length > 0 ? (
-                    <div className="mt-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    <StaggerContainer as="ul" className="mt-10 grid gap-6 md:grid-cols-2">
                         {doctors.map((doc) => (
-                            <DoctorCard key={doc.id} doctor={doc} />
+                            <StaggerItem as="li" key={doc.id}><DoctorCard doctor={doc} headingLevel="h2" /></StaggerItem>
                         ))}
-                    </div>
+                    </StaggerContainer>
                 ) : (
-                    <div className="mt-16 text-center text-slate-400">
-                        <p>No hay doctores registrados aún.</p>
-                    </div>
+                    <p className="mt-12 text-slate-600">Todavía no hay médicos registrados.</p>
                 )}
             </div>
         </div>

@@ -1,17 +1,19 @@
 """
 Admin API v1 endpoints: CRUD for posts, doctors, services, appointments.
-All endpoints require JWT authentication.
+All endpoints require an admin JWT (see app.security.admin_required).
 """
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from flask import request, jsonify
-from flask_jwt_extended import jwt_required, get_jwt_identity
+from flask_jwt_extended import get_jwt_identity
+from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash
 from . import api_v1_bp
+from app.security import admin_required, audit, sanitize_html
 from app.serializers import (
-    post_schema, posts_schema, post_list_schema,
-    doctors_schema, doctor_schema, services_schema, service_schema,
-    appointments_schema, appointment_schema, dashboard_stats_schema
+    post_schema, post_list_schema,
+    doctor_schema, services_schema, service_schema,
+    appointments_schema, dashboard_stats_schema
 )
 
 logger = logging.getLogger(__name__)
@@ -20,10 +22,10 @@ logger = logging.getLogger(__name__)
 # --- Dashboard ---
 
 @api_v1_bp.route('/admin/dashboard/stats')
-@jwt_required()
+@admin_required
 def dashboard_stats():
     from app.models import BlogPost, User, Patient, Appointment, AppointmentStatus
-    today = datetime.utcnow().date()
+    today = datetime.now(timezone.utc).date()
     today_start = datetime.combine(today, datetime.min.time())
     today_end = datetime.combine(today, datetime.max.time())
 
@@ -45,7 +47,7 @@ def dashboard_stats():
 # --- Posts CRUD ---
 
 @api_v1_bp.route('/admin/posts')
-@jwt_required()
+@admin_required
 def admin_list_posts():
     from app.models import BlogPost
     page = request.args.get('page', 1, type=int)
@@ -66,19 +68,19 @@ def admin_list_posts():
 
 
 @api_v1_bp.route('/admin/posts', methods=['POST'])
-@jwt_required()
+@admin_required
 def admin_create_post():
     from app.extensions import db
     from app.models import BlogPost
 
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     if not data.get('title') or not data.get('content'):
         return jsonify({'error': 'title y content requeridos'}), 400
 
     post = BlogPost(
         title=data['title'],
         slug=data.get('slug'),
-        content=data['content'],
+        content=sanitize_html(data['content']),
         featured_image_url=data.get('featured_image_url', ''),
         seo_keywords=data.get('seo_keywords', ''),
         references=data.get('references', ''),
@@ -88,43 +90,47 @@ def admin_create_post():
     )
     db.session.add(post)
     db.session.commit()
+    audit('post.create', post_id=post.id)
     return jsonify({'data': post_schema.dump(post)}), 201
 
 
 @api_v1_bp.route('/admin/posts/<int:post_id>', methods=['PUT'])
-@jwt_required()
+@admin_required
 def admin_update_post(post_id):
     from app.extensions import db
     from app.models import BlogPost
 
-    post = BlogPost.query.get_or_404(post_id)
-    data = request.get_json()
+    post = db.get_or_404(BlogPost, post_id)
+    data = request.get_json(silent=True) or {}
 
     for field in ['title', 'slug', 'content', 'featured_image_url', 'seo_keywords',
                   'references', 'category', 'is_published']:
         if field in data:
-            setattr(post, field, data[field])
+            value = data[field]
+            setattr(post, field, sanitize_html(value) if field == 'content' else value)
 
     db.session.commit()
+    audit('post.update', post_id=post.id)
     return jsonify({'data': post_schema.dump(post)})
 
 
 @api_v1_bp.route('/admin/posts/<int:post_id>', methods=['DELETE'])
-@jwt_required()
+@admin_required
 def admin_delete_post(post_id):
     from app.extensions import db
     from app.models import BlogPost
 
-    post = BlogPost.query.get_or_404(post_id)
+    post = db.get_or_404(BlogPost, post_id)
     db.session.delete(post)
     db.session.commit()
+    audit('post.delete', post_id=post_id)
     return jsonify({'message': 'Post eliminado'}), 200
 
 
 # --- Doctors CRUD ---
 
 @api_v1_bp.route('/admin/doctors')
-@jwt_required()
+@admin_required
 def admin_list_doctors():
     from app.models import User, DoctorProfile
     doctors = User.query.join(DoctorProfile).filter(User.role == 'doctor').all()
@@ -143,12 +149,12 @@ def admin_list_doctors():
 
 
 @api_v1_bp.route('/admin/doctors', methods=['POST'])
-@jwt_required()
+@admin_required
 def admin_create_doctor():
     from app.extensions import db
     from app.models import User, DoctorProfile
 
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     required = ['name', 'username', 'password', 'specialty']
     for field in required:
         if not data.get(field):
@@ -163,7 +169,7 @@ def admin_create_doctor():
         role='doctor'
     )
     db.session.add(user)
-    db.session.commit()
+    db.session.flush()  # obtiene user.id sin confirmar todavía
 
     profile = DoctorProfile(
         user_id=user.id,
@@ -174,6 +180,7 @@ def admin_create_doctor():
     )
     db.session.add(profile)
     db.session.commit()
+    audit('doctor.create', doctor_id=user.id)
 
     return jsonify({'data': {
         'id': user.id,
@@ -184,17 +191,17 @@ def admin_create_doctor():
 
 
 @api_v1_bp.route('/admin/doctors/<int:doctor_id>', methods=['PUT'])
-@jwt_required()
+@admin_required
 def admin_update_doctor(doctor_id):
     from app.extensions import db
     from app.models import User, DoctorProfile
 
-    user = User.query.get_or_404(doctor_id)
+    user = db.get_or_404(User, doctor_id)
     if user.role != 'doctor':
         return jsonify({'error': 'No es un médico'}), 400
 
     profile = DoctorProfile.query.filter_by(user_id=doctor_id).first()
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
 
     if data.get('username'):
         user.username = data['username']
@@ -206,6 +213,7 @@ def admin_update_doctor(doctor_id):
                 setattr(profile, field, data[field])
 
     db.session.commit()
+    audit('doctor.update', doctor_id=doctor_id, password_changed=bool(data.get('password')))
     return jsonify({'data': doctor_schema.dump({
         'id': user.id,
         'username': user.username,
@@ -215,12 +223,12 @@ def admin_update_doctor(doctor_id):
 
 
 @api_v1_bp.route('/admin/doctors/<int:doctor_id>', methods=['DELETE'])
-@jwt_required()
+@admin_required
 def admin_delete_doctor(doctor_id):
     from app.extensions import db
     from app.models import User, DoctorProfile, WorkSchedule, Appointment
 
-    user = User.query.get_or_404(doctor_id)
+    user = db.get_or_404(User, doctor_id)
     if user.role != 'doctor':
         return jsonify({'error': 'No es un médico'}), 400
 
@@ -231,26 +239,110 @@ def admin_delete_doctor(doctor_id):
         db.session.delete(profile)
     db.session.delete(user)
     db.session.commit()
+    audit('doctor.delete', doctor_id=doctor_id)
 
     return jsonify({'message': 'Médico eliminado'})
+
+
+# --- Doctor work schedule ---
+
+def _get_doctor(doctor_id):
+    from app.extensions import db
+    from app.models import User
+    user = db.session.get(User, doctor_id)
+    if not user or user.role != 'doctor':
+        return None
+    return user
+
+
+def _schedule_payload(doctor_id):
+    from app.models import WorkSchedule
+    by_day = {s.day_of_week: s for s in WorkSchedule.query.filter_by(doctor_id=doctor_id)}
+    days = []
+    for day in range(7):
+        s = by_day.get(day)
+        days.append({
+            'day_of_week': day,
+            'is_active': bool(s and s.is_active),
+            'start_time': s.start_time.strftime('%H:%M') if s else None,
+            'end_time': s.end_time.strftime('%H:%M') if s else None,
+        })
+    return days
+
+
+@api_v1_bp.route('/admin/doctors/<int:doctor_id>/schedule')
+@admin_required
+def admin_get_schedule(doctor_id):
+    if not _get_doctor(doctor_id):
+        return jsonify({'error': 'Médico no encontrado'}), 404
+    return jsonify({'data': _schedule_payload(doctor_id)})
+
+
+@api_v1_bp.route('/admin/doctors/<int:doctor_id>/schedule', methods=['PUT'])
+@admin_required
+def admin_update_schedule(doctor_id):
+    """Reemplaza el horario semanal. Body: {"days": [{day_of_week, is_active, start_time, end_time}]}."""
+    from app.extensions import db
+    from app.models import WorkSchedule
+
+    if not _get_doctor(doctor_id):
+        return jsonify({'error': 'Médico no encontrado'}), 404
+
+    days = (request.get_json(silent=True) or {}).get('days')
+    if not isinstance(days, list):
+        return jsonify({'error': "'days' debe ser una lista"}), 400
+
+    by_day = {s.day_of_week: s for s in WorkSchedule.query.filter_by(doctor_id=doctor_id)}
+    for item in days:
+        day = item.get('day_of_week') if isinstance(item, dict) else None
+        if not isinstance(day, int) or not 0 <= day <= 6:
+            return jsonify({'error': 'day_of_week debe ser un entero entre 0 (lunes) y 6 (domingo)'}), 400
+
+        is_active = item.get('is_active', False)
+        if not isinstance(is_active, bool):
+            return jsonify({'error': 'is_active debe ser true o false'}), 400
+
+        schedule = by_day.get(day)
+        if not is_active:
+            if schedule:
+                schedule.is_active = False
+            continue
+
+        try:
+            start = datetime.strptime(item.get('start_time') or '', '%H:%M').time()
+            end = datetime.strptime(item.get('end_time') or '', '%H:%M').time()
+        except ValueError:
+            return jsonify({'error': f'Horas inválidas para el día {day} (formato HH:MM)'}), 400
+        if start >= end:
+            return jsonify({'error': f'La hora de inicio debe ser anterior a la de fin (día {day})'}), 400
+
+        if not schedule:
+            schedule = WorkSchedule(doctor_id=doctor_id, day_of_week=day)
+            db.session.add(schedule)
+            by_day[day] = schedule
+        schedule.start_time, schedule.end_time, schedule.is_active = start, end, True
+
+    db.session.commit()
+    audit('doctor.schedule', doctor_id=doctor_id)
+    return jsonify({'data': _schedule_payload(doctor_id)})
 
 
 # --- Services CRUD ---
 
 @api_v1_bp.route('/admin/services')
-@jwt_required()
+@admin_required
 def admin_list_services():
     from app.models import Service
     return jsonify({'data': services_schema.dump(Service.query.all())})
 
 
 @api_v1_bp.route('/admin/services', methods=['POST'])
-@jwt_required()
+@admin_required
 def admin_create_service():
     from app.extensions import db
     from app.models import Service
 
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     if not data.get('name') or data.get('price') is None:
         return jsonify({'error': 'name y price requeridos'}), 400
 
@@ -261,42 +353,45 @@ def admin_create_service():
     )
     db.session.add(service)
     db.session.commit()
+    audit('service.create', service_id=service.id)
     return jsonify({'data': service_schema.dump(service)}), 201
 
 
 @api_v1_bp.route('/admin/services/<int:service_id>', methods=['PUT'])
-@jwt_required()
+@admin_required
 def admin_update_service(service_id):
     from app.extensions import db
     from app.models import Service
 
-    service = Service.query.get_or_404(service_id)
-    data = request.get_json()
+    service = db.get_or_404(Service, service_id)
+    data = request.get_json(silent=True) or {}
 
     for field in ['name', 'duration_minutes', 'price']:
         if field in data:
             setattr(service, field, data[field])
 
     db.session.commit()
+    audit('service.update', service_id=service_id)
     return jsonify({'data': service_schema.dump(service)})
 
 
 @api_v1_bp.route('/admin/services/<int:service_id>', methods=['DELETE'])
-@jwt_required()
+@admin_required
 def admin_delete_service(service_id):
     from app.extensions import db
     from app.models import Service
 
-    service = Service.query.get_or_404(service_id)
+    service = db.get_or_404(Service, service_id)
     db.session.delete(service)
     db.session.commit()
+    audit('service.delete', service_id=service_id)
     return jsonify({'message': 'Servicio eliminado'})
 
 
 # --- Appointments Management ---
 
 @api_v1_bp.route('/admin/appointments')
-@jwt_required()
+@admin_required
 def admin_list_appointments():
     from app.models import Appointment
 
@@ -339,18 +434,23 @@ def admin_list_appointments():
 
 
 @api_v1_bp.route('/admin/appointments/<int:appt_id>', methods=['PUT'])
-@jwt_required()
+@admin_required
 def admin_update_appointment(appt_id):
     from app.extensions import db
     from app.models import Appointment, AppointmentStatus
 
-    appt = Appointment.query.get_or_404(appt_id)
-    data = request.get_json()
+    appt = db.get_or_404(Appointment, appt_id)
+    data = request.get_json(silent=True) or {}
 
     new_status = data.get('status')
     if new_status and new_status in AppointmentStatus.ALL:
         appt.status = new_status
-        db.session.commit()
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            return jsonify({'error': 'Ya existe otra cita activa del médico a esa hora'}), 409
+        audit('appointment.status', appointment_id=appt.id, status=new_status)
         return jsonify({'data': {'id': appt.id, 'status': appt.status}})
 
     return jsonify({'error': f'Estado inválido. Opciones: {AppointmentStatus.ALL}'}), 400

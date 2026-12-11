@@ -4,8 +4,7 @@ Services package initialization.
 from .booking import (
     get_available_slots,
     check_availability,
-    generate_confirmation_token,
-    confirm_token
+    validate_booking,
 )
 from .ai_service import (
     research_topic,

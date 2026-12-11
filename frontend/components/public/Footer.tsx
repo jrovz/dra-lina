@@ -2,56 +2,51 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { isAdminPath, PUBLIC_NAV } from "@/lib/routes";
 
 export default function Footer() {
     const pathname = usePathname();
-    const isAdminPath = ["/login", "/dashboard", "/posts", "/doctors", "/services", "/appointments"].some(path => pathname?.startsWith(path));
-
-    if (isAdminPath) return null;
+    if (isAdminPath(pathname)) return null;
 
     return (
-        <footer className="bg-slate-900 text-slate-300">
-            <div className="max-w-6xl mx-auto px-6 py-12 grid grid-cols-1 md:grid-cols-3 gap-8">
-                {/* Brand */}
-                <div>
-                    <h3 className="text-xl font-bold text-white mb-3">Dra. Lina</h3>
-                    <p className="text-sm leading-relaxed text-slate-400">
-                        Especialista en Salud Familiar y Ecografía Clínica. Cuidado integral
-                        para toda la familia en Rovira, Tolima.
+        <footer className="on-dark bg-slate-900 text-slate-300">
+            <div className="mx-auto max-w-6xl px-5 sm:px-6 py-14 grid gap-10 md:grid-cols-[2fr_1fr_1fr]">
+                <div className="max-w-sm">
+                    <p className="text-xl font-extrabold text-white">Dra. Lina</p>
+                    <p className="mt-3 text-slate-300">
+                        Medicina familiar y ecografía clínica en Rovira, Tolima.
                     </p>
                 </div>
 
-                {/* Nav */}
-                <div>
-                    <h4 className="text-sm font-semibold text-white uppercase tracking-wider mb-3">
-                        Navegación
-                    </h4>
-                    <ul className="space-y-2 text-sm">
-                        <li><Link href="/" className="hover:text-indigo-400 transition-colors">Inicio</Link></li>
-                        <li><Link href="/blog" className="hover:text-indigo-400 transition-colors">Blog de Salud</Link></li>
-                        <li><Link href="/doctores" className="hover:text-indigo-400 transition-colors">Doctores</Link></li>
-                        <li><Link href="/reservar" className="hover:text-indigo-400 transition-colors">Agendar Cita</Link></li>
+                <nav aria-labelledby="pie-navegacion">
+                    <h2 id="pie-navegacion" className="text-sm font-bold text-white">Navegación</h2>
+                    <ul className="mt-2">
+                        {[...PUBLIC_NAV, { href: "/reservar", label: "Agendar cita" }].map((item) => (
+                            <li key={item.href}>
+                                <Link href={item.href} className="inline-flex items-center min-h-10 hover:text-white">
+                                    {item.label}
+                                </Link>
+                            </li>
+                        ))}
                     </ul>
-                </div>
+                </nav>
 
-                {/* Legal */}
-                <div>
-                    <h4 className="text-sm font-semibold text-white uppercase tracking-wider mb-3">
-                        Legal
-                    </h4>
-                    <ul className="space-y-2 text-sm">
-                        <li><Link href="/terminos" className="hover:text-indigo-400 transition-colors">Términos y Condiciones</Link></li>
+                <nav aria-labelledby="pie-legal">
+                    <h2 id="pie-legal" className="text-sm font-bold text-white">Legal</h2>
+                    <ul className="mt-2">
+                        <li>
+                            <Link href="/terminos" className="inline-flex items-center min-h-10 hover:text-white">
+                                Términos y condiciones
+                            </Link>
+                        </li>
                     </ul>
-                </div>
+                </nav>
             </div>
 
             <div className="border-t border-slate-800">
-                <div className="max-w-6xl mx-auto px-6 py-4">
-                    <p className="text-center text-xs text-slate-500">
-                        © {new Date().getFullYear()} Dra. Lina María Valencia Arias. Todos los
-                        derechos reservados.
-                    </p>
-                </div>
+                <p className="mx-auto max-w-6xl px-5 sm:px-6 py-5 text-sm text-slate-400">
+                    © {new Date().getFullYear()} Dra. Lina María Valencia Arias
+                </p>
             </div>
         </footer>
     );

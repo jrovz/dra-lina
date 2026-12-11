@@ -312,10 +312,10 @@ export default function PostEditorPage() {
             <div className="flex-1 min-w-0">
                 {/* Header */}
                 <header className="text-center mb-6">
-                    <h1 className="text-2xl font-bold bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent">
-                        🧠 AI Content Studio
+                    <h1 className="text-2xl font-extrabold text-slate-900">
+                        {isNew ? "Nuevo artículo" : "Editar artículo"}
                     </h1>
-                    <p className="text-sm text-slate-500 mt-1">Editor visual por bloques con asistencia de IA</p>
+                    <p className="text-slate-600 mt-1">Editor por bloques con asistencia de IA</p>
                 </header>
 
                 {/* Loading */}
@@ -327,9 +327,11 @@ export default function PostEditorPage() {
                 )}
 
                 {/* Chat-style Prompt */}
-                <div className="bg-gradient-to-br from-indigo-50/80 to-violet-50/80 border-2 border-indigo-200/50 rounded-2xl p-4 mb-6">
+                <div className="bg-gradient-to-br from-indigo-50/80 to-violet-50/80 border border-indigo-200 rounded-2xl p-4 mb-6">
                     <div className="flex items-center gap-2 mb-3">
+                        <label htmlFor="prompt-ia" className="sr-only">Describe el artículo que quieres generar</label>
                         <textarea
+                            id="prompt-ia"
                             value={prompt}
                             onChange={(e) => setPrompt(e.target.value)}
                             placeholder="Describe el artículo que deseas generar..."
@@ -343,24 +345,24 @@ export default function PostEditorPage() {
                         <div className="flex gap-2">
                             <button onClick={handleResearch} disabled={loading}
                                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-sm font-medium hover:bg-slate-50 disabled:opacity-40 transition-colors">
-                                <span>🔍</span> Investigar
+                                <span aria-hidden="true">🔍</span> Investigar
                             </button>
                             <button onClick={handleDraft} disabled={loading}
                                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-40 transition-colors">
-                                <span>✍️</span> Generar Borrador
+                                <span aria-hidden="true">✍️</span> Generar borrador
                             </button>
                             <button onClick={handleImage} disabled={loading}
                                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-sm font-medium hover:bg-slate-50 disabled:opacity-40 transition-colors">
-                                <span>🎨</span> Imagen
+                                <span aria-hidden="true">🎨</span> Imagen
                             </button>
                             <button onClick={handleSeo} disabled={loading}
                                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-emerald-200 text-sm font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-40 transition-colors">
-                                <span>📊</span> SEO
+                                <span aria-hidden="true">📊</span> SEO
                             </button>
                         </div>
 
                         {/* Model selector */}
-                        <select value={model} onChange={(e) => setModel(e.target.value)}
+                        <select value={model} onChange={(e) => setModel(e.target.value)} aria-label="Modelo de IA"
                             className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white focus:border-indigo-500 outline-none">
                             {AI_MODELS.map((g) => (
                                 <optgroup key={g.group} label={g.group}>
@@ -375,8 +377,8 @@ export default function PostEditorPage() {
                 {showResearch && researchData && (
                     <div className="bg-white border border-slate-200 rounded-2xl p-5 mb-6">
                         <div className="flex items-center justify-between mb-4">
-                            <h3 className="font-bold text-slate-900">📊 Investigación</h3>
-                            <button onClick={() => setShowResearch(false)} className="text-slate-400 hover:text-slate-600 text-xl">×</button>
+                            <h2 className="font-bold text-slate-900">Investigación</h2>
+                            <button type="button" onClick={() => setShowResearch(false)} aria-label="Cerrar investigación" className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 text-xl">×</button>
                         </div>
                         <div className="space-y-4 text-sm">
                             {researchData.puntos_clave?.length ? (
@@ -427,7 +429,7 @@ export default function PostEditorPage() {
                                             <li key={i} className="text-slate-600">
                                                 <strong>{ref.title}</strong>
                                                 {ref.url && <a href={ref.url} target="_blank" rel="noopener" className="ml-1 text-indigo-600">🔗</a>}
-                                                {ref.snippet && <p className="text-xs text-slate-400 mt-0.5">{ref.snippet}</p>}
+                                                {ref.snippet && <p className="text-xs text-slate-600 mt-0.5">{ref.snippet}</p>}
                                             </li>
                                         ))}
                                     </ul>
@@ -446,7 +448,8 @@ export default function PostEditorPage() {
 
                 {/* Title */}
                 <div className="mb-4">
-                    <input value={title} onChange={(e) => setTitle(e.target.value)}
+                    <label htmlFor="titulo-articulo" className="sr-only">Título del artículo</label>
+                    <input id="titulo-articulo" value={title} onChange={(e) => setTitle(e.target.value)}
                         placeholder="Título del artículo"
                         className="w-full px-4 py-3 text-xl font-bold border border-slate-200 rounded-xl focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none bg-white" />
                 </div>
@@ -464,32 +467,32 @@ export default function PostEditorPage() {
                         >
                             <div className="flex items-start gap-2">
                                 {/* Drag handle */}
-                                <div className="cursor-grab text-slate-300 hover:text-slate-500 pt-1 select-none" title="Arrastra para reordenar">⋮⋮</div>
+                                <div aria-hidden="true" className="cursor-grab text-slate-600 hover:text-slate-700 pt-1 select-none" title="Arrastra para reordenar">⋮⋮</div>
 
                                 {/* Content */}
                                 <div className="flex-1 min-w-0">
                                     {block.type === "paragraph" && (
                                         <textarea value={block.content} onChange={(e) => updateBlock(block.id, { content: e.target.value })}
-                                            placeholder="Escribe tu párrafo aquí..." rows={3}
+                                            aria-label="Párrafo" placeholder="Escribe tu párrafo aquí..." rows={3}
                                             className="w-full border-0 outline-none text-sm resize-none leading-relaxed" />
                                     )}
                                     {block.type === "heading" && (
                                         <input value={block.content} onChange={(e) => updateBlock(block.id, { content: e.target.value })}
-                                            placeholder="Título de sección (H2)"
+                                            aria-label="Título de sección (H2)" placeholder="Título de sección (H2)"
                                             className="w-full border-0 outline-none text-lg font-bold" />
                                     )}
                                     {block.type === "subheading" && (
                                         <input value={block.content} onChange={(e) => updateBlock(block.id, { content: e.target.value })}
-                                            placeholder="Subtítulo (H3)"
+                                            aria-label="Subtítulo (H3)" placeholder="Subtítulo (H3)"
                                             className="w-full border-0 outline-none text-base font-semibold text-slate-700" />
                                     )}
                                     {block.type === "image" && (
                                         <div className="space-y-2">
                                             {block.imageUrl && <img src={block.imageUrl} alt={block.caption || "Preview"} className="rounded-lg max-h-48 object-cover" />}
                                             <input value={block.imageUrl || ""} onChange={(e) => updateBlock(block.id, { imageUrl: e.target.value })}
-                                                placeholder="URL de imagen" className="w-full border border-slate-200 rounded-lg px-3 py-1.5 text-sm outline-none focus:border-indigo-500" />
+                                                aria-label="URL de la imagen" placeholder="URL de imagen" className="w-full border border-slate-200 rounded-lg px-3 py-1.5 text-sm outline-none focus:border-indigo-500" />
                                             <input value={block.caption || ""} onChange={(e) => updateBlock(block.id, { caption: e.target.value })}
-                                                placeholder="Descripción (alt text)" className="w-full border border-slate-200 rounded-lg px-3 py-1.5 text-sm outline-none focus:border-indigo-500" />
+                                                aria-label="Descripción de la imagen (texto alternativo)" placeholder="Descripción (alt text)" className="w-full border border-slate-200 rounded-lg px-3 py-1.5 text-sm outline-none focus:border-indigo-500" />
                                             <button onClick={() => handleInlineImageGenerate(block.id)} disabled={loading}
                                                 className="text-xs px-3 py-1.5 rounded-lg bg-violet-100 text-violet-700 hover:bg-violet-200 disabled:opacity-40">
                                                 🎨 Generar con IA
@@ -498,27 +501,27 @@ export default function PostEditorPage() {
                                     )}
                                     {block.type === "list" && (
                                         <textarea value={block.content} onChange={(e) => updateBlock(block.id, { content: e.target.value })}
-                                            placeholder={"Escribe cada item en una línea:\n- Item 1\n- Item 2"} rows={4}
+                                            aria-label="Lista, un elemento por línea" placeholder={"Escribe cada item en una línea:\n- Item 1\n- Item 2"} rows={4}
                                             className="w-full border-0 outline-none text-sm resize-none font-mono" />
                                     )}
                                     {block.type === "quote" && (
                                         <textarea value={block.content} onChange={(e) => updateBlock(block.id, { content: e.target.value })}
-                                            placeholder="Escribe una cita destacada..." rows={2}
+                                            aria-label="Cita destacada" placeholder="Escribe una cita destacada..." rows={2}
                                             className="w-full border-0 outline-none text-sm italic text-slate-600 border-l-4 border-indigo-300 pl-3 resize-none" />
                                     )}
                                 </div>
 
                                 {/* Actions */}
-                                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity pt-1">
+                                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 transition-opacity pt-1">
                                     {["paragraph", "list", "quote"].includes(block.type) && (
                                         <button onClick={(e) => {
                                             e.stopPropagation();
                                             const rect = (e.target as HTMLElement).getBoundingClientRect();
                                             setAiMenuPos({ top: rect.bottom + 5, left: rect.left });
                                             setAiMenuBlockId(block.id);
-                                        }} className="p-1 rounded hover:bg-indigo-50 text-sm ai-action-menu-react" title="Acciones IA">✨</button>
+                                        }} className="inline-flex h-10 w-10 items-center justify-center rounded hover:bg-indigo-50 text-sm ai-action-menu-react" aria-label="Acciones de IA para este bloque" title="Acciones IA"><span aria-hidden="true">✨</span></button>
                                     )}
-                                    <button onClick={() => deleteBlock(block.id)} className="p-1 rounded hover:bg-red-50 text-sm" title="Eliminar">🗑️</button>
+                                    <button type="button" onClick={() => deleteBlock(block.id)} className="inline-flex h-10 w-10 items-center justify-center rounded hover:bg-red-50 text-sm" aria-label="Eliminar bloque" title="Eliminar"><span aria-hidden="true">🗑️</span></button>
                                 </div>
                             </div>
                         </div>
@@ -527,7 +530,7 @@ export default function PostEditorPage() {
                     {/* Add Block */}
                     <div className="relative">
                         <button onClick={() => setShowBlockMenu(!showBlockMenu)}
-                            className="w-full py-3 border-2 border-dashed border-slate-200 rounded-xl text-slate-400 hover:border-indigo-300 hover:text-indigo-500 transition-colors font-medium text-sm">
+                            className="w-full py-3 border-2 border-dashed border-slate-300 rounded-xl text-slate-600 hover:border-indigo-400 hover:text-indigo-700 transition-colors font-medium text-sm">
                             + Añadir Bloque
                         </button>
                         {showBlockMenu && (
@@ -546,9 +549,9 @@ export default function PostEditorPage() {
                 {/* Featured Image */}
                 {featuredImage && (
                     <div className="mb-6 bg-white border rounded-xl p-4">
-                        <label className="text-xs font-medium text-slate-500 block mb-2">🖼️ Imagen Destacada</label>
-                        <img src={featuredImage} alt="Featured" className="rounded-lg max-h-48 object-cover" />
-                        <button onClick={() => setFeaturedImage("")} className="mt-2 text-xs text-red-500 hover:text-red-700">Quitar</button>
+                        <p className="text-sm font-bold text-slate-700 mb-2">Imagen destacada</p>
+                        <img src={featuredImage} alt="Vista previa de la imagen destacada" className="rounded-lg max-h-48 object-cover" />
+                        <button onClick={() => setFeaturedImage("")} className="mt-2 min-h-10 text-sm font-bold text-red-700 hover:text-red-800">Quitar imagen</button>
                     </div>
                 )}
 
@@ -556,19 +559,19 @@ export default function PostEditorPage() {
                 <div className="bg-white border border-slate-200 rounded-xl p-5 mb-6 space-y-3">
                     <div className="flex gap-4">
                         <div className="flex-1">
-                            <label className="block text-xs font-medium text-slate-600 mb-1">Categoría</label>
-                            <input value={category} onChange={(e) => setCategory(e.target.value)}
-                                placeholder="salud, ecografía..." className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" />
+                            <label htmlFor="categoria" className="block text-sm font-bold text-slate-700 mb-1">Categoría</label>
+                            <input id="categoria" value={category} onChange={(e) => setCategory(e.target.value)}
+                                placeholder="salud, ecografía..." className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-indigo-600" />
                         </div>
                         <div className="flex-1">
-                            <label className="block text-xs font-medium text-slate-600 mb-1">Keywords SEO</label>
-                            <input value={seoKeywordsInput} onChange={(e) => setSeoKeywordsInput(e.target.value)}
-                                placeholder="dermatología, piel..." className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" />
+                            <label htmlFor="keywords-seo" className="block text-sm font-bold text-slate-700 mb-1">Palabras clave SEO</label>
+                            <input id="keywords-seo" value={seoKeywordsInput} onChange={(e) => setSeoKeywordsInput(e.target.value)}
+                                placeholder="dermatología, piel..." className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-indigo-600" />
                         </div>
                     </div>
                     <div className="flex items-center gap-2">
-                        <input type="checkbox" checked={isPublished} onChange={(e) => setIsPublished(e.target.checked)} className="rounded" id="pub" />
-                        <label htmlFor="pub" className="text-sm text-slate-600">Publicar</label>
+                        <input type="checkbox" checked={isPublished} onChange={(e) => setIsPublished(e.target.checked)} className="h-5 w-5 accent-indigo-600" id="pub" />
+                        <label htmlFor="pub" className="text-slate-700">Publicado en la web</label>
                     </div>
                 </div>
 
@@ -589,8 +592,8 @@ export default function PostEditorPage() {
                 <aside className="w-72 shrink-0">
                     <div className="bg-white border border-slate-200 rounded-2xl p-4 sticky top-24">
                         <div className="flex items-center justify-between mb-4">
-                            <h3 className="font-bold text-sm">📊 SEO Score</h3>
-                            <button onClick={() => setShowSeo(false)} className="text-slate-400 hover:text-slate-600">×</button>
+                            <h2 className="font-bold text-sm">Puntuación SEO</h2>
+                            <button type="button" onClick={() => setShowSeo(false)} aria-label="Cerrar panel SEO" className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100">×</button>
                         </div>
 
                         {/* Score Circle */}
@@ -608,7 +611,7 @@ export default function PostEditorPage() {
                             </svg>
                         </div>
 
-                        <div className="text-center text-sm text-slate-500 mb-4">{seoResult.word_count} palabras</div>
+                        <div className="text-center text-sm text-slate-600 mb-4">{seoResult.word_count} palabras</div>
 
                         {/* Issues */}
                         <div className="space-y-1.5 mb-4">
@@ -647,7 +650,7 @@ export default function PostEditorPage() {
                     {AI_BLOCK_ACTIONS.map(({ action, icon, label }) => (
                         <button key={action} onClick={() => handleBlockAiAction(action)}
                             className="w-full text-left px-3 py-1.5 rounded-lg text-sm hover:bg-indigo-50 flex items-center gap-2">
-                            <span>{icon}</span> {label}
+                            <span aria-hidden="true">{icon}</span> {label}
                         </button>
                     ))}
                 </div>
