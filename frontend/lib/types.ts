@@ -50,6 +50,7 @@ export interface Appointment {
     start_time: string;
     status: string;
     is_minor: boolean;
+    patient_id?: number;
     patient_document?: string;
     /** Contacto para confirmar: el paciente, o su responsable legal si es menor */
     contact_name?: string | null;
@@ -140,4 +141,64 @@ export interface DaySchedule {
     is_active: boolean;
     start_time: string | null;
     end_time: string | null;
+}
+
+// --- Pacientes (habeas data, fase D) ---
+
+export interface PatientData {
+    id: number;
+    name: string;
+    document_id: string;
+    phone: string | null;
+    email: string | null;
+    age: number;
+    created_at: string | null;
+    updated_at: string | null;
+    anonymized_at: string | null;
+}
+
+export interface PatientSummary extends PatientData {
+    appointments_count: number;
+    last_appointment: string | null;
+    has_minor_appointments: boolean;
+    consent_active: boolean;
+}
+
+export interface GuardianData {
+    id: number;
+    full_name: string;
+    document_type: string;
+    document_number: string;
+    relationship: string;
+    relationship_label: string | null;
+    relationship_detail: string | null;
+    phone: string | null;
+    email: string | null;
+    accompanies: boolean;
+}
+
+export interface PatientFile {
+    patient: PatientData;
+    appointments: {
+        id: number;
+        start_time: string | null;
+        service_name: string | null;
+        doctor_name: string | null;
+        status: string;
+        is_minor: boolean;
+        guardian: GuardianData | null;
+        created_at: string | null;
+    }[];
+    consents: {
+        id: number;
+        appointment_id: number | null;
+        policy_version: string;
+        scope_general: boolean;
+        scope_sensitive: boolean;
+        scope_reminders: boolean;
+        granted_by: string;
+        guardian_name: string | null;
+        granted_at: string | null;
+        revoked_at: string | null;
+    }[];
 }

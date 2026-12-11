@@ -333,3 +333,17 @@ Cada fase sale en su propia rama y pull request, con tests.
 - **Pendiente de esta fase:**
   - revisión legal de los textos: la versión por defecto es `2026-12-borrador`, y al aprobarlos se cambia `PRIVACY_POLICY_VERSION`;
   - la página `/privacidad`, enlazada desde el aviso, llega en la fase A.
+
+### Fase D — implementada (2026-12-11)
+- Backend (`app/routes/api_v1/patients.py`, solo admin, cada acción en el log de auditoría con ids, sin datos personales):
+  - `GET /admin/patients?q=`: búsqueda por nombre, documento, celular **o por el responsable legal** (nombre o documento);
+  - `GET /admin/patients/<id>`: ficha con citas, responsables y autorizaciones;
+  - `PUT /admin/patients/<id>` y `PUT /admin/guardians/<id>`: rectificación, con las mismas validaciones que la reserva (un adulto necesita celular; el documento no puede repetirse);
+  - `GET /admin/patients/<id>/export`: JSON con todos los datos del titular y de sus responsables;
+  - `POST /admin/patients/<id>/revoke-consent`: marca `revoked_at`, nunca borra la prueba;
+  - `POST /admin/patients/<id>/anonymize`: supresión. Exige escribir el documento del paciente; reemplaza sus datos y los de sus responsables, borra IP cifrada y navegador de las autorizaciones, revoca las vigentes, cancela las citas futuras y marca `patient.anonymized_at` (migración `a7b8c9d0e1f2`). Las citas pasadas se conservan sin identificar. Si la persona vuelve a reservar, es un paciente nuevo.
+- Panel: página «Pacientes» (búsqueda y ficha con corrección de datos, responsables, citas, autorizaciones y los botones Exportar, Revocar y Suprimir con confirmación).
+- «Citas»: nombre real del médico, estados legibles, el filtro «Pendiente» funciona (antes enviaba `pendiente` en lugar de `pendiente_confirmacion`) y el nombre del paciente enlaza a su ficha.
+- Las marcas de tiempo en UTC se envían con `Z` para que el panel las muestre en hora local.
+- Tests: 28 nuevos (`tests/test_patients.py`); 131 en total.
+- **Pendiente:** la recepción y el seguimiento de las solicitudes (plazos de 10 y 15 días hábiles) llegan en la fase C; la purga automática por plazo de conservación, en la fase E.

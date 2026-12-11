@@ -96,7 +96,8 @@ export class ApiError extends Error {
 import type {
     PaginatedResponse, ApiResponse, BlogPostListItem, BlogPost,
     Doctor, Service, LoginResponse, DashboardStats, Appointment, TaskStatus,
-    NextSlot, DaySchedule, ConsentInfo, GuardianInput
+    NextSlot, DaySchedule, ConsentInfo, GuardianInput,
+    PatientSummary, PatientFile, PatientData, GuardianData
 } from './types';
 
 export async function fetchPosts(page = 1, category?: string) {
@@ -208,6 +209,54 @@ export async function fetchAdminAppointments(page = 1, doctorId?: number, status
     if (doctorId) params.set('doctor_id', String(doctorId));
     if (status) params.set('status', status);
     return request<PaginatedResponse<Appointment>>(`/api/v1/admin/appointments?${params}`);
+}
+
+// --- Pacientes (habeas data) ---
+
+export async function fetchAdminPatients(page = 1, q = '') {
+    const params = new URLSearchParams({ page: String(page) });
+    if (q.trim()) params.set('q', q.trim());
+    return request<PaginatedResponse<PatientSummary>>(`/api/v1/admin/patients?${params}`);
+}
+
+export async function fetchPatientFile(id: number) {
+    return request<{ data: PatientFile }>(`/api/v1/admin/patients/${id}`);
+}
+
+export async function updatePatient(id: number, data: Partial<Pick<PatientData, 'name' | 'document_id' | 'phone' | 'email' | 'age'>>) {
+    return request<{ data: PatientFile }>(`/api/v1/admin/patients/${id}`, {
+        method: 'PUT', body: JSON.stringify(data),
+    });
+}
+
+export async function updateGuardian(id: number, data: Partial<Omit<GuardianData, 'id' | 'relationship_label' | 'accompanies'>>) {
+    return request<{ data: PatientFile }>(`/api/v1/admin/guardians/${id}`, {
+        method: 'PUT', body: JSON.stringify(data),
+    });
+}
+
+export async function revokePatientConsent(id: number) {
+    return request<{ data: PatientFile & { revoked: number } }>(`/api/v1/admin/patients/${id}/revoke-consent`, { method: 'POST' });
+}
+
+export async function anonymizePatient(id: number, confirm: string) {
+    return request<{ data: PatientFile & { cancelled_appointments: number } }>(`/api/v1/admin/patients/${id}/anonymize`, {
+        method: 'POST', body: JSON.stringify({ confirm }),
+    });
+}
+
+/** Descarga el JSON con todos los datos del titular (respuesta a una consulta, Ley 1581). */
+export async function downloadPatientExport(id: number) {
+    const data = await request<unknown>(`/api/v1/admin/patients/${id}/export`);
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `datos-paciente-${id}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
 }
 
 export async function updateAppointmentStatus(id: number, status: string) {

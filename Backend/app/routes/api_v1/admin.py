@@ -440,7 +440,9 @@ def admin_list_appointments():
             'patient_name': patient.name if patient else 'Sin paciente',
             'patient_document': patient.document_id if patient else None,
             'service_name': appt.service.name if appt.service else 'Sin servicio',
-            'doctor_name': appt.doctor.username if appt.doctor else 'Sin doctor',
+            'patient_id': appt.patient_id,
+            'doctor_name': ((appt.doctor.doctor_profile.name if appt.doctor.doctor_profile
+                             else appt.doctor.username) if appt.doctor else 'Sin médico'),
             'start_time': appt.start_time,
             'status': appt.status,
             'is_minor': appt.is_minor,

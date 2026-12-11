@@ -2,16 +2,11 @@
 
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { fetchAdminAppointments, updateAppointmentStatus } from "@/lib/api";
+import { APPOINTMENT_STATUSES, statusClass, statusLabel } from "@/lib/appointmentStatus";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-
-const STATUS_COLORS: Record<string, string> = {
-    pendiente: "bg-amber-50 text-amber-700",
-    confirmada: "bg-emerald-50 text-emerald-700",
-    cancelada: "bg-red-50 text-red-700",
-    completada: "bg-indigo-50 text-indigo-700",
-};
 
 export default function AppointmentsPage() {
     const [page, setPage] = useState(1);
@@ -39,10 +34,7 @@ export default function AppointmentsPage() {
                 <select id="filtro-estado" value={filterStatus} onChange={(e) => { setFilterStatus(e.target.value); setPage(1); }}
                     className="min-h-11 px-3 border border-slate-300 rounded-xl bg-white text-slate-900 focus:border-indigo-600">
                     <option value="">Todas</option>
-                    <option value="pendiente">Pendientes</option>
-                    <option value="confirmada">Confirmadas</option>
-                    <option value="completada">Completadas</option>
-                    <option value="cancelada">Canceladas</option>
+                    {APPOINTMENT_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                 </select>
             </div>
 
@@ -54,7 +46,7 @@ export default function AppointmentsPage() {
                             <th scope="col" className="text-left px-5 py-3 font-bold">Paciente</th>
                             <th scope="col" className="text-left px-5 py-3 font-bold">Contacto</th>
                             <th scope="col" className="text-left px-5 py-3 font-bold">Servicio</th>
-                            <th scope="col" className="text-left px-5 py-3 font-bold">Doctor</th>
+                            <th scope="col" className="text-left px-5 py-3 font-bold">Médico</th>
                             <th scope="col" className="text-left px-5 py-3 font-bold">Fecha</th>
                             <th scope="col" className="text-left px-5 py-3 font-bold">Estado</th>
                             <th scope="col" className="text-right px-5 py-3 font-bold">Cambiar estado</th>
@@ -67,7 +59,9 @@ export default function AppointmentsPage() {
                             <tr key={appt.id} className="hover:bg-slate-50/50">
                                 <td className="px-5 py-3 text-sm">
                                     <span className="flex flex-wrap items-center gap-2">
-                                        <span className="font-medium text-slate-900">{appt.patient_name}</span>
+                                        {appt.patient_id
+                                            ? <Link href={`/patients/${appt.patient_id}`} className="font-medium text-indigo-700 underline-offset-2 hover:underline">{appt.patient_name}</Link>
+                                            : <span className="font-medium text-slate-900">{appt.patient_name}</span>}
                                         {appt.is_minor && (
                                             <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">
                                                 Menor
@@ -93,18 +87,15 @@ export default function AppointmentsPage() {
                                     {appt.start_time && format(new Date(appt.start_time), "d MMM yyyy HH:mm", { locale: es })}
                                 </td>
                                 <td className="px-5 py-3">
-                                    <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_COLORS[appt.status] || "bg-slate-100 text-slate-600"}`}>
-                                        {appt.status}
+                                    <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${statusClass(appt.status)}`}>
+                                        {statusLabel(appt.status)}
                                     </span>
                                 </td>
                                 <td className="px-5 py-3 text-right">
                                     <select value={appt.status} aria-label={`Estado de la cita de ${appt.patient_name}`}
                                         onChange={(e) => statusMut.mutate({ id: appt.id, status: e.target.value })}
                                         className="min-h-10 text-sm border border-slate-300 rounded-lg bg-white px-2 focus:border-indigo-600">
-                                        <option value="pendiente">Pendiente</option>
-                                        <option value="confirmada">Confirmada</option>
-                                        <option value="completada">Completada</option>
-                                        <option value="cancelada">Cancelada</option>
+                                        {APPOINTMENT_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                                     </select>
                                 </td>
                             </tr>
