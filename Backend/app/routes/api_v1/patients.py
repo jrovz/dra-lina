@@ -97,6 +97,16 @@ def _patient_file(p):
             'granted_at': _iso_utc(c.granted_at),
             'revoked_at': _iso_utc(c.revoked_at),
         } for c in consents],
+        'data_requests': [{
+            'id': r.id,
+            'radicado': r.radicado,
+            'type': r.type,
+            'type_label': privacy.REQUEST_TYPES.get(r.type, {}).get('label', r.type),
+            'status': r.status,
+            'status_label': privacy.REQUEST_STATUSES.get(r.status, r.status),
+            'received_at': _iso_utc(r.received_at),
+            'responded_at': _iso_utc(r.responded_at),
+        } for r in sorted(p.data_requests, key=lambda r: r.id, reverse=True)],
     }
 
 

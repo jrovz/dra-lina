@@ -39,6 +39,11 @@ export default function Footer() {
                                 Términos y condiciones
                             </Link>
                         </li>
+                        <li>
+                            <Link href="/privacidad/solicitud" className="inline-flex items-center min-h-10 hover:text-white">
+                                Tus datos personales
+                            </Link>
+                        </li>
                     </ul>
                 </nav>
             </div>

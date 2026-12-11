@@ -172,6 +172,21 @@ export default function PatientFilePage() {
                 )}
             </section>
 
+            {file.data_requests.length > 0 && (
+                <section aria-labelledby="titulo-solicitudes" className={card}>
+                    <h2 id="titulo-solicitudes" className={h2}>Solicitudes sobre sus datos</h2>
+                    <ul className="mt-3 space-y-2 text-sm">
+                        {file.data_requests.map((r) => (
+                            <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                <Link href={`/privacy-requests/${r.id}`} className="font-bold text-indigo-700 hover:underline">{r.radicado}</Link>
+                                <span className="text-slate-800">{r.type_label}</span>
+                                <span className="text-slate-600">· {r.status_label} · recibida el {fmt(r.received_at, "d MMM yyyy")}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
+
             <RightsActions patient={p} suppressed={suppressed} activeConsents={activeConsents}
                 onExportError={fail}
                 onExported={() => { setError(""); setNotice("Se descargó el archivo con todos los datos del paciente."); }}

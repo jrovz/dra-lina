@@ -119,6 +119,36 @@ class ConsentRecord(db.Model):
     guardian = db.relationship('LegalGuardian')
 
 
+class DataRequest(db.Model):
+    """Solicitud de un titular sobre sus datos (Ley 1581 arts. 14 y 15).
+
+    Las consultas se responden en 10 días hábiles y los reclamos en 15, con una
+    prórroga posible (5 y 8 días hábiles). La fecha límite se guarda al radicar.
+    """
+    id = db.Column(db.Integer, primary_key=True)
+    radicado = db.Column(db.String(20), unique=True, nullable=True)  # HD-2026-0001, se asigna al crear
+    type = db.Column(db.String(30), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default='recibida', server_default='recibida', index=True)
+    requester_name = db.Column(db.String(100), nullable=False)
+    requester_document = db.Column(db.String(30), nullable=False)
+    acting_as = db.Column(db.String(20), nullable=False)  # 'titular' | 'representante'
+    on_behalf_of = db.Column(db.String(100), nullable=True)  # nombre del menor o representado
+    contact_channel = db.Column(db.String(10), nullable=False)  # 'email' | 'phone'
+    contact_value = db.Column(db.String(120), nullable=False)
+    description = db.Column(db.Text, nullable=True)
+    policy_version = db.Column(db.String(40), nullable=False)
+    ip_hash = db.Column(db.String(64), nullable=True)
+    patient_id = db.Column(db.Integer, db.ForeignKey('patient.id'), nullable=True, index=True)
+    received_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    due_date = db.Column(db.Date, nullable=False)  # día hábil límite, en el calendario de la clínica
+    extended_at = db.Column(db.DateTime, nullable=True)
+    extension_reason = db.Column(db.Text, nullable=True)
+    responded_at = db.Column(db.DateTime, nullable=True)
+    response_summary = db.Column(db.Text, nullable=True)
+
+    patient = db.relationship('Patient', backref='data_requests')
+
+
 class BlogPost(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(200), nullable=False)

@@ -347,3 +347,18 @@ Cada fase sale en su propia rama y pull request, con tests.
 - Las marcas de tiempo en UTC se envían con `Z` para que el panel las muestre en hora local.
 - Tests: 28 nuevos (`tests/test_patients.py`); 131 en total.
 - **Pendiente:** la recepción y el seguimiento de las solicitudes (plazos de 10 y 15 días hábiles) llegan en la fase C; la purga automática por plazo de conservación, en la fase E.
+
+### Fase C — implementada (2026-12-11)
+- Backend:
+  - modelo `DataRequest` (migración `b8c9d0e1f2a3`) con radicado `HD-AAAA-NNNN`, estado, solicitante (titular o representante legal y a quién representa), medio de respuesta, fecha límite, prórroga y respuesta;
+  - `app/services/business_days.py`: días hábiles colombianos con la librería `holidays` (festivos trasladados incluidos);
+  - plazos: consultas (conocer datos, copia de la autorización) 10 días hábiles con prórroga de 5; reclamos (actualización, revocatoria, supresión, queja) 15 con prórroga de 8. Se cuentan desde el día siguiente a la radicación, en hora de la clínica;
+  - `GET /api/v1/privacy/requests/options` y `POST /api/v1/privacy/requests` (público, 5 por hora por IP): devuelve solo el radicado y la fecha límite, nunca datos personales;
+  - `GET/PUT /api/v1/admin/privacy/requests[/<id>]`: bandeja ordenada por vencimiento, sugerencia de pacientes por documento (del titular o de su responsable legal), enlace al paciente, una sola prórroga con motivo y solo antes del vencimiento, cierre con resumen obligatorio. Cerrada, no se modifica;
+  - el resumen del panel cuenta las solicitudes abiertas y las vencidas; la ficha del paciente lista sus solicitudes.
+- Web: formulario `/privacidad/solicitud`, enlazado desde el pie de página («Tus datos personales»).
+- Panel: página «Solicitudes de datos» (lista con días hábiles restantes en rojo, ámbar o verde, y detalle con los pasos del trámite).
+- Tests: 45 nuevos (`tests/test_privacy_requests.py`), incluidos los festivos; 176 en total.
+- **Pendiente:**
+  - avisar al consultorio cuando llega una solicitud (correo o WhatsApp), junto con las notificaciones de reservas;
+  - los datos de una solicitud se conservan aunque se supriman los del paciente: son la prueba de que se atendió. Confirmar con el abogado el plazo de conservación (D3).

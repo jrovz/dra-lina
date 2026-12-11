@@ -97,7 +97,8 @@ import type {
     PaginatedResponse, ApiResponse, BlogPostListItem, BlogPost,
     Doctor, Service, LoginResponse, DashboardStats, Appointment, TaskStatus,
     NextSlot, DaySchedule, ConsentInfo, GuardianInput,
-    PatientSummary, PatientFile, PatientData, GuardianData
+    PatientSummary, PatientFile, PatientData, GuardianData,
+    DataRequestOptions, DataRequestInput, DataRequestReceipt, DataRequestItem
 } from './types';
 
 export async function fetchPosts(page = 1, category?: string) {
@@ -129,6 +130,36 @@ export async function fetchServices() {
 
 export async function fetchConsentInfo() {
     return request<{ data: ConsentInfo }>('/api/v1/privacy/consent');
+}
+
+// --- Solicitudes de los titulares (Ley 1581) ---
+
+export async function fetchDataRequestOptions() {
+    return request<{ data: DataRequestOptions }>('/api/v1/privacy/requests/options');
+}
+
+export async function createDataRequest(data: DataRequestInput) {
+    return request<{ data: DataRequestReceipt }>('/api/v1/privacy/requests', {
+        method: 'POST', body: JSON.stringify(data),
+    });
+}
+
+export async function fetchAdminDataRequests(status = 'open', page = 1) {
+    const params = new URLSearchParams({ status, page: String(page) });
+    return request<PaginatedResponse<DataRequestItem> & { statuses: { value: string; label: string }[] }>(
+        `/api/v1/admin/privacy/requests?${params}`);
+}
+
+export async function fetchAdminDataRequest(id: number) {
+    return request<{ data: DataRequestItem }>(`/api/v1/admin/privacy/requests/${id}`);
+}
+
+export async function updateDataRequest(id: number, data: {
+    status?: string; response_summary?: string; patient_id?: number | null; extend?: { reason: string };
+}) {
+    return request<{ data: DataRequestItem }>(`/api/v1/admin/privacy/requests/${id}`, {
+        method: 'PUT', body: JSON.stringify(data),
+    });
 }
 
 export async function createAppointment(data: {

@@ -88,6 +88,8 @@ export interface DashboardStats {
     doctors_count: number;
     patients_count: number;
     minors_today: number;
+    data_requests_open: number;
+    data_requests_overdue: number;
 }
 
 export interface AuthUser {
@@ -201,4 +203,70 @@ export interface PatientFile {
         granted_at: string | null;
         revoked_at: string | null;
     }[];
+    data_requests: {
+        id: number;
+        radicado: string;
+        type: string;
+        type_label: string;
+        status: string;
+        status_label: string;
+        received_at: string;
+        responded_at: string | null;
+    }[];
+}
+
+// --- Solicitudes de los titulares (habeas data, fase C) ---
+
+export interface DataRequestOptions {
+    policy_version: string;
+    types: { value: string; label: string; kind: "consulta" | "reclamo"; business_days: number; needs_description: boolean }[];
+}
+
+export interface DataRequestInput {
+    type: string;
+    requester_name: string;
+    requester_document: string;
+    acting_as: "titular" | "representante";
+    on_behalf_of?: string;
+    contact_channel: "email" | "phone";
+    contact_value: string;
+    description?: string;
+    accept_policy: boolean;
+}
+
+export interface DataRequestReceipt {
+    radicado: string;
+    type_label: string;
+    business_days: number;
+    due_date: string;
+    contact_channel: "email" | "phone";
+}
+
+export interface DataRequestItem {
+    id: number;
+    radicado: string;
+    type: string;
+    type_label: string;
+    kind: "consulta" | "reclamo";
+    status: string;
+    status_label: string;
+    requester_name: string;
+    requester_document: string;
+    acting_as: "titular" | "representante";
+    on_behalf_of: string | null;
+    contact_channel: "email" | "phone";
+    contact_value: string;
+    description: string | null;
+    policy_version: string;
+    patient: { id: number; name: string } | null;
+    received_at: string;
+    due_date: string;
+    days_left: number | null;
+    overdue: boolean;
+    extended_at: string | null;
+    extension_reason: string | null;
+    can_extend: boolean;
+    responded_at: string | null;
+    response_summary: string | null;
+    matching_patients?: { id: number; name: string; document_id: string; match: "titular" | "responsable" }[];
 }
