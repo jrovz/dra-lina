@@ -362,3 +362,19 @@ Cada fase sale en su propia rama y pull request, con tests.
 - **Pendiente:**
   - avisar al consultorio cuando llega una solicitud (correo o WhatsApp), junto con las notificaciones de reservas;
   - los datos de una solicitud se conservan aunque se supriman los del paciente: son la prueba de que se atendió. Confirmar con el abogado el plazo de conservación (D3).
+
+### Fase A — implementada como borrador (2026-12-11)
+- Backend:
+  - `app/privacy_policy.py` arma la política (11 secciones) a partir de la configuración; `GET /api/v1/privacy/policy` la devuelve con su versión, fecha de vigencia, datos del responsable, los datos que faltan y una huella SHA-256 del texto. La versión es la misma `PRIVACY_POLICY_VERSION` que se registra en cada autorización (cumple A3 sin endpoint aparte);
+  - variables nuevas: `PRIVACY_EFFECTIVE_DATE`, `PRIVACY_CONTROLLER_NAME`, `PRIVACY_CONTROLLER_DOCUMENT`, `PRIVACY_CONTACT_ADDRESS`, `PRIVACY_CONTACT_EMAIL`, `PRIVACY_CONTACT_PHONE`, `PRIVACY_HOSTING_PROVIDER` y `PATIENT_RETENTION_MONTHS` (README).
+- Frontend:
+  - página `/privacidad` con índice, aviso de borrador y los datos pendientes resaltados;
+  - pie de página: «Política de privacidad» y «Ejercer mis derechos»;
+  - términos: la sección 3 remite a la política, la 4 ya no promete cancelación en línea y la 5 remite a los datos de contacto de la política.
+- Tests: 6 nuevos (`tests/test_privacy_policy.py`); 182 en total.
+- **Pendiente para publicarla como definitiva:**
+  - datos del responsable (D1): cédula o NIT, correo y teléfono para datos personales;
+  - proveedor y país del VPS (D5) y plazo de conservación (D3, hoy 24 meses);
+  - revisión del abogado de todo el texto y de los textos de autorización (`app/privacy.py`);
+  - al aprobarla: `PRIVACY_POLICY_VERSION=2027-01-v1` (por ejemplo) y `PRIVACY_EFFECTIVE_DATE`;
+  - la anonimización automática que anuncia la sección de conservación llega en la fase E.

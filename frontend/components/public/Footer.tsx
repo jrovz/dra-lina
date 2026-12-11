@@ -40,8 +40,13 @@ export default function Footer() {
                             </Link>
                         </li>
                         <li>
+                            <Link href="/privacidad" className="inline-flex items-center min-h-10 hover:text-white">
+                                Política de privacidad
+                            </Link>
+                        </li>
+                        <li>
                             <Link href="/privacidad/solicitud" className="inline-flex items-center min-h-10 hover:text-white">
-                                Tus datos personales
+                                Ejercer mis derechos
                             </Link>
                         </li>
                     </ul>

@@ -38,6 +38,17 @@ class Config:
     # autorización guarda la versión que aceptó el titular; al cambiar el texto,
     # se sube la versión. "borrador" = textos pendientes de revisión legal.
     PRIVACY_POLICY_VERSION = os.getenv('PRIVACY_POLICY_VERSION', '2026-12-borrador')
+    # Datos del responsable del tratamiento (decisión D1 del plan de habeas data).
+    # Vacíos = pendientes: la página /privacidad los muestra como «pendiente».
+    PRIVACY_EFFECTIVE_DATE = os.getenv('PRIVACY_EFFECTIVE_DATE', '')  # AAAA-MM-DD
+    PRIVACY_CONTROLLER_NAME = os.getenv('PRIVACY_CONTROLLER_NAME', 'Lina María Valencia Arias')
+    PRIVACY_CONTROLLER_DOCUMENT = os.getenv('PRIVACY_CONTROLLER_DOCUMENT', '')  # cédula o NIT
+    PRIVACY_CONTACT_ADDRESS = os.getenv('PRIVACY_CONTACT_ADDRESS', 'Rovira, Tolima, Colombia')
+    PRIVACY_CONTACT_EMAIL = os.getenv('PRIVACY_CONTACT_EMAIL', '')
+    PRIVACY_CONTACT_PHONE = os.getenv('PRIVACY_CONTACT_PHONE', '')
+    PRIVACY_HOSTING_PROVIDER = os.getenv('PRIVACY_HOSTING_PROVIDER', '')  # D5: proveedor y país del VPS
+    # D3: meses sin citas tras los que se anonimiza un paciente (purga de la fase E)
+    PATIENT_RETENTION_MONTHS = int(os.getenv('PATIENT_RETENTION_MONTHS', '24'))
 
     # Zona horaria de la clínica: las citas se guardan en hora local sin zona
     CLINIC_TIMEZONE = os.getenv('CLINIC_TIMEZONE', 'America/Bogota')

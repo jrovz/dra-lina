@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export const metadata = {
     title: "Términos y condiciones",
     description: "Términos y condiciones del consultorio de la Dra. Lina María Valencia Arias.",
@@ -41,10 +43,13 @@ export default function TerminosPage() {
                             3. Protección de Datos
                         </h2>
                         <p>
-                            Sus datos personales serán tratados conforme a la Ley 1581 de 2012
-                            de Protección de Datos Personales de Colombia. La información
-                            proporcionada al agendar citas se utilizará exclusivamente para la
-                            prestación de servicios médicos.
+                            Sus datos personales se tratan conforme a la Ley 1581 de 2012 y el
+                            Decreto 1377 de 2013, como explica la{" "}
+                            <Link href="/privacidad" className="font-bold text-indigo-700 underline underline-offset-2 hover:text-indigo-900">
+                                Política de Tratamiento de la Información
+                            </Link>
+                            . Allí encontrará qué datos recogemos, para qué los usamos y cómo
+                            ejercer sus derechos.
                         </p>
                     </section>
 
@@ -53,9 +58,9 @@ export default function TerminosPage() {
                             4. Cancelación de Citas
                         </h2>
                         <p>
-                            Las citas pueden ser canceladas o reprogramadas con al menos 24
-                            horas de anticipación. Las cancelaciones tardías o inasistencias pueden
-                            afectar la disponibilidad futura de citas.
+                            Si no puede asistir o necesita cambiar su cita, comuníquese con el
+                            consultorio lo antes posible, idealmente con 24 horas de anticipación,
+                            para liberar el espacio para otro paciente.
                         </p>
                     </section>
 
@@ -64,8 +69,12 @@ export default function TerminosPage() {
                             5. Contacto
                         </h2>
                         <p>
-                            Para cualquier consulta sobre estos términos, puede comunicarse
-                            directamente con el consultorio.
+                            Para cualquier consulta sobre estos términos, comuníquese con el
+                            consultorio en Rovira, Tolima. Los datos de contacto están en la{" "}
+                            <Link href="/privacidad#responsable" className="font-bold text-indigo-700 underline underline-offset-2 hover:text-indigo-900">
+                                sección «Responsable del tratamiento»
+                            </Link>{" "}
+                            de la política de privacidad.
                         </p>
                     </section>
                 </div>
