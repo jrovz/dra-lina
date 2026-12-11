@@ -92,6 +92,18 @@ y `PROXY_COUNT`, el número de proxies de confianza delante de Flask (Next.js, N
 de peticiones usen la IP real del cliente. En local vale 1 (el proxy de `next dev`); en producción ajústalo
 a tu despliegue y no lo subas si Flask queda expuesto directamente.
 
+**Protección de datos (Ley 1581).** La página `/privacidad` se arma con estas variables; las vacías salen
+como «pendiente» (ver `docs/plan-habeas-data.md`):
+
+| Variable | Para qué |
+|---|---|
+| `PRIVACY_POLICY_VERSION` | Versión vigente de la política; cada autorización la registra. Súbela al cambiar el texto. Si contiene `borrador`, la página lo avisa. |
+| `PRIVACY_EFFECTIVE_DATE` | Fecha de vigencia (`AAAA-MM-DD`). |
+| `PRIVACY_CONTROLLER_NAME`, `PRIVACY_CONTROLLER_DOCUMENT` | Responsable del tratamiento y su cédula o NIT. |
+| `PRIVACY_CONTACT_ADDRESS`, `PRIVACY_CONTACT_EMAIL`, `PRIVACY_CONTACT_PHONE` | Contacto para consultas y reclamos sobre datos. |
+| `PRIVACY_HOSTING_PROVIDER` | Proveedor y país del servidor (encargado del tratamiento). |
+| `PATIENT_RETENTION_MONTHS` | Meses sin citas tras los que se anonimiza un paciente (por defecto 24). |
+
 `flask create-admin --reset-password` cambia la contraseña de un administrador existente.
 Para uso no interactivo (CI, pruebas e2e) la contraseña se puede pasar en `ADMIN_PASSWORD`.
 

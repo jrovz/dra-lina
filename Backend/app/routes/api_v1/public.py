@@ -286,6 +286,13 @@ def consent_texts():
     return jsonify({'data': privacy.consent_payload()})
 
 
+@api_v1_bp.route('/privacy/policy')
+def privacy_policy():
+    """Política de Tratamiento de la Información vigente, con su versión (Ley 1581)."""
+    from app.privacy_policy import policy_payload
+    return jsonify({'data': policy_payload()})
+
+
 _MEDIA_NAME = re.compile(r'^[A-Za-z0-9_-]+\.(png|jpg|jpeg|webp)$')
 
 

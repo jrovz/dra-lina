@@ -98,7 +98,8 @@ import type {
     Doctor, Service, LoginResponse, DashboardStats, Appointment, TaskStatus,
     NextSlot, DaySchedule, ConsentInfo, GuardianInput,
     PatientSummary, PatientFile, PatientData, GuardianData,
-    DataRequestOptions, DataRequestInput, DataRequestReceipt, DataRequestItem
+    DataRequestOptions, DataRequestInput, DataRequestReceipt, DataRequestItem,
+    PrivacyPolicy
 } from './types';
 
 export async function fetchPosts(page = 1, category?: string) {
@@ -126,6 +127,10 @@ export async function fetchDoctorSlots(doctorId: number, date: string, serviceId
 
 export async function fetchServices() {
     return request<ApiResponse<Service[]>>('/api/v1/services');
+}
+
+export async function fetchPrivacyPolicy() {
+    return request<{ data: PrivacyPolicy }>('/api/v1/privacy/policy');
 }
 
 export async function fetchConsentInfo() {

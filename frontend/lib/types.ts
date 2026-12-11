@@ -270,3 +270,17 @@ export interface DataRequestItem {
     response_summary: string | null;
     matching_patients?: { id: number; name: string; document_id: string; match: "titular" | "responsable" }[];
 }
+
+// --- Política de tratamiento (habeas data, fase A) ---
+
+export type PolicyBlock = { type: "p"; text: string } | { type: "ul"; items: string[] };
+
+export interface PrivacyPolicy {
+    version: string;
+    is_draft: boolean;
+    effective_date: string | null;
+    controller: { name: string; document: string; address: string; email: string; phone: string };
+    missing: string[];
+    sections: { id: string; title: string; blocks: PolicyBlock[] }[];
+    content_hash: string;
+}
