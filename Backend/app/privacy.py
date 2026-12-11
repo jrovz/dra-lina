@@ -50,9 +50,9 @@ RELATIONSHIP_LABELS = {
     'otro_representante': 'Otro representante legal',
 }
 
-_PHONE_RE = re.compile(r'^[0-9 +()-]{7,20}$')
-_EMAIL_RE = re.compile(r'^\S+@\S+\.\S+$')
-_DOCUMENT_RE = re.compile(r'^[A-Za-z0-9-]{3,30}$')
+PHONE_RE = re.compile(r'^[0-9 +()-]{7,20}$')
+EMAIL_RE = re.compile(r'^\S+@\S+\.\S+$')
+DOCUMENT_RE = re.compile(r'^[A-Za-z0-9-]{3,30}$')
 
 
 def policy_version():
@@ -134,7 +134,7 @@ def validate_guardian(guardian, patient_document):
     if guardian.get('document_type') not in LegalGuardian.DOCUMENT_TYPES:
         return None, 'Elige el tipo de documento del responsable legal'
     number = guardian.get('document_number')
-    if not isinstance(number, str) or not _DOCUMENT_RE.match(number.strip()):
+    if not isinstance(number, str) or not DOCUMENT_RE.match(number.strip()):
         return None, 'Revisa el número de documento del responsable legal'
     if number.strip().lower() == (patient_document or '').strip().lower():
         return None, 'El documento del responsable legal no puede ser el mismo del menor'
@@ -149,10 +149,10 @@ def validate_guardian(guardian, patient_document):
     else:
         detail = None
     phone = guardian.get('phone')
-    if not isinstance(phone, str) or not _PHONE_RE.match(phone.strip()):
+    if not isinstance(phone, str) or not PHONE_RE.match(phone.strip()):
         return None, 'Escribe un celular válido del responsable legal'
     email = guardian.get('email') or ''
-    if not isinstance(email, str) or (email.strip() and (len(email.strip()) > 120 or not _EMAIL_RE.match(email.strip()))):
+    if not isinstance(email, str) or (email.strip() and (len(email.strip()) > 120 or not EMAIL_RE.match(email.strip()))):
         return None, 'Revisa el correo del responsable legal o déjalo vacío'
     if guardian.get('accompanies') is not True:
         return None, ('El responsable legal debe declarar que acompañará al menor '

@@ -57,6 +57,7 @@ class BlogPostListSchema(Schema):
 class AppointmentSchema(Schema):
     id = fields.Integer(dump_only=True)
     patient_name = fields.String()
+    patient_id = fields.Integer()
     service_name = fields.String()
     doctor_name = fields.String()
     start_time = fields.DateTime(format='%Y-%m-%dT%H:%M:%S')

@@ -34,6 +34,8 @@ class Patient(db.Model):
     age = db.Column(db.Integer, nullable=False)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+    # Supresión (Ley 1581): los datos identificativos se reemplazan y se marca la fecha
+    anonymized_at = db.Column(db.DateTime, nullable=True)
     appointments = db.relationship('Appointment', backref='patient', lazy=True)
 
 
