@@ -1,0 +1,28 @@
+# Dependencias directas del backend.
+# Para actualizar el lock:  pip-compile requirements.in -o requirements.txt
+# Para instalar:            pip install -r requirements.txt
+flask
+flask-sqlalchemy
+flask-migrate
+flask-jwt-extended>=4.6.0
+flask-cors>=4.0.0
+flask-limiter>=3.5.0
+psycopg2-binary
+python-dotenv
+gunicorn
+itsdangerous
+openai>=1.0.0
+google-genai>=1.0.0
+requests
+marshmallow>=3.20.0
+marshmallow-sqlalchemy>=1.0.0
+celery>=5.3.0
+redis>=5.0.0
+nh3
+
+# LangChain
+langchain
+langchain-openai
+langchain-google-genai
+langgraph
+pydantic

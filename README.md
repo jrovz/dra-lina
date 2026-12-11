@@ -27,21 +27,25 @@ Plataforma web para la Dra. Lina, desarrollada con una API en **Flask** y una we
 
 ### 2. Instalación
 
-Clona el repositorio y crea un entorno virtual:
+Clona el repositorio y crea un entorno virtual en `Backend/` (Python 3.12):
 
 ```bash
-git clone <url-del-repo>
-cd dra-lina-web
+git clone https://github.com/jrovz/dra-lina
+cd dra-lina/Backend
 python -m venv .venv
-.\.venv\Scripts\activate  # Windows
-# source .venv/bin/activate # Mac/Linux
+source .venv/bin/activate     # Mac/Linux
+# .\.venv\Scripts\activate   # Windows
 ```
 
-Instala las dependencias:
+Instala las dependencias con las versiones fijadas:
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements.txt        # producción
+pip install -r requirements-dev.txt    # desarrollo: pytest, pip-tools, pip-audit
 ```
+
+Las dependencias directas se declaran en `requirements.in` / `requirements-dev.in`;
+los `.txt` son archivos de bloqueo generados con `pip-compile` y no se editan a mano.
 
 ### 3. Configuración (.env)
 
@@ -110,5 +114,5 @@ El núcleo de inteligencia artificial ha sido refactorizado para usar patrones r
 ## 🤝 Contribuir
 
 1.  Usa siempre el entorno virtual.
-2.  Si añades nuevas dependencias, actualiza `requirements.txt`.
+2.  Si añades una dependencia, agrégala a `Backend/requirements.in` y regenera el bloqueo con `pip-compile requirements.in -o requirements.txt`. Antes de desplegar, ejecuta `pip-audit -r requirements.txt` y `npm audit` en `frontend/`.
 3.  Para nuevas funcionalidades de IA, sigue la guía en `.agent/skills/langchain-langgraph-expert`.

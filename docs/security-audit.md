@@ -163,7 +163,7 @@ No evaluado: vulnerabilidades de dependencias (A03), cabeceras y TLS del desplie
 |---|---|---|
 | A01 Access Control | Evaluado | JWT en cabecera → CSRF clásico no aplica a la API v1; `csrf.exempt` de los blueprints antiguos desaparece al borrarlos |
 | A02 Misconfiguration | Parcial | Sin acceso a la configuración real del servidor ni a las cabeceras |
-| A03 Supply Chain | **No evaluado** | Requiere `pip-audit` / `npm audit` (pendiente de tu aprobación) |
+| A03 Supply Chain | Revisado | `pip-audit` y `npm audit` sin vulnerabilidades; versiones fijadas (ver «A03: dependencias») |
 | A04 Cryptographic | Evaluado | Contraseñas con `werkzeug` (pbkdf2/scrypt): correcto |
 | A05 Injection | Evaluado | Solo se usa el ORM (sin SQL crudo); el único hallazgo es XSS |
 | A06 Insecure Design | Evaluado | |
@@ -206,5 +206,7 @@ Revisión estática: no se confirmó nada en tiempo de ejecución. No se conoce 
 ### A03: dependencias (comprobación en ejecución aprobada)
 - `pip-audit -r Backend/requirements.txt`: sin vulnerabilidades conocidas.
 - `npm audit`: 10 vulnerabilidades (1 crítica en `next@16.1.6`). Se actualizó a `next@16.5.1` / `eslint-config-next@16.5.1` + `npm audit fix`. Quedan 2 moderadas en `postcss-selector-parser` (vía `@tailwindcss/typography`, solo en tiempo de compilación); su corrección requiere una versión con cambios incompatibles.
+- **Actualización (fase 4):** las 2 moderadas se corrigen con un `overrides` en `frontend/package.json` que fuerza `postcss-selector-parser@^6.1.6` (misma versión mayor). `npm audit`: 0 vulnerabilidades.
+- Las dependencias del backend pasan a estar fijadas: `requirements.in` (directas) → `requirements.txt` (bloqueo con `pip-compile`, Python 3.12); herramientas de desarrollo en `requirements-dev.in` / `requirements-dev.txt`. `pip-audit -r requirements.txt`: sin vulnerabilidades. Tests: 70/70 con las versiones fijadas.
 
 `/security-review` sobre los cambios de esta fase: sin vulnerabilidades de alta confianza.
