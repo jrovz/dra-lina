@@ -12,10 +12,7 @@ from . import api_v1_bp
 from app import privacy
 from app.extensions import db
 from app.security import admin_required, audit
-
-ANON_PATIENT_NAME = 'Paciente suprimido'
-ANON_GUARDIAN_NAME = 'Responsable suprimido'
-_ACTIVE_STATUSES = ('pendiente_confirmacion', 'confirmada')
+from app.services.retention import anonymize_patient
 
 
 def _now():
@@ -295,9 +292,6 @@ def admin_anonymize_patient(patient_id):
     una autorización y se revocó. Las citas futuras activas se cancelan.
     Requiere confirmar escribiendo el documento actual del paciente.
     """
-    from app.models import Appointment
-    from app.services.booking import clinic_now
-
     patient = _get_patient(patient_id)
     if patient.anonymized_at:
         return jsonify({'error': 'Los datos de este paciente ya fueron suprimidos'}), 409
@@ -305,31 +299,7 @@ def admin_anonymize_patient(patient_id):
     if not isinstance(data, dict) or (data.get('confirm') or '').strip() != patient.document_id:
         return jsonify({'error': 'Para confirmar, escribe el documento del paciente'}), 400
 
-    now = _now()
-    clinic_today = clinic_now()  # las citas se guardan en hora local de la clínica
-    cancelled = 0
-    for appt in Appointment.query.filter_by(patient_id=patient.id).all():
-        if appt.status in _ACTIVE_STATUSES and appt.start_time >= clinic_today:
-            appt.status = 'cancelada'
-            cancelled += 1
-        if appt.guardian:
-            g = appt.guardian
-            g.full_name = ANON_GUARDIAN_NAME
-            g.document_number = f'SUPRIMIDO-{g.id}'
-            g.phone = ''
-            g.email = None
-            g.relationship_detail = None
-    for consent in patient.consents:
-        if consent.revoked_at is None:
-            consent.revoked_at = now
-        consent.ip_hash = None
-        consent.user_agent = None
-
-    patient.name = ANON_PATIENT_NAME
-    patient.document_id = f'SUPRIMIDO-{patient.id}'
-    patient.phone = None
-    patient.email = None
-    patient.anonymized_at = now
+    cancelled = anonymize_patient(patient, now=_now())
     db.session.commit()
     audit('patient.anonymize', patient_id=patient.id, cancelled=cancelled)
     return jsonify({'data': {'cancelled_appointments': cancelled, **_patient_file(patient)}})

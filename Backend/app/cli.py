@@ -1,5 +1,5 @@
 """
-Comandos de consola: `flask create-admin`.
+Comandos de consola: `flask create-admin` y `flask purge-personal-data`.
 """
 import os
 
@@ -60,3 +60,40 @@ def register_cli(app):
         ))
         db.session.commit()
         click.echo(f"Administrador '{username}' creado.")
+
+    @app.cli.command('purge-personal-data')
+    @click.option('--months', type=int, default=None,
+                  help='Plazo de conservación en meses (por defecto, PATIENT_RETENTION_MONTHS).')
+    @click.option('--dry-run', is_flag=True, help='Solo cuenta; no modifica nada.')
+    def purge_personal_data(months, dry_run):
+        """Anonimiza los pacientes sin citas dentro del plazo de conservación
+        y borra los tokens revocados que ya caducaron.
+
+        Pensado para ejecutarse una vez al mes (timer de systemd en el VPS).
+        Se excluyen los pacientes con solicitudes de datos abiertas.
+        """
+        from app.extensions import db
+        from app.security import audit
+        from app.services.retention import (
+            anonymize_patient, expired_patients, purge_revoked_tokens,
+        )
+
+        months = months if months is not None else app.config['PATIENT_RETENTION_MONTHS']
+        if months < 1:
+            raise click.ClickException('El plazo debe ser de al menos 1 mes.')
+
+        patients, cutoff = expired_patients(months)
+        if dry_run:
+            click.echo(f'[simulación] Plazo: {months} meses (sin citas desde {cutoff:%Y-%m-%d}).')
+            click.echo(f'[simulación] Pacientes a anonimizar: {len(patients)}.')
+            return
+
+        for patient in patients:
+            anonymize_patient(patient)
+        tokens = purge_revoked_tokens()
+        db.session.commit()
+        for patient in patients:
+            audit('patient.retention_purge', patient_id=patient.id)
+        audit('retention.purge', months=months, patients=len(patients), tokens=tokens)
+        click.echo(f'Plazo: {months} meses (sin citas desde {cutoff:%Y-%m-%d}).')
+        click.echo(f'Pacientes anonimizados: {len(patients)}. Tokens caducados borrados: {tokens}.')

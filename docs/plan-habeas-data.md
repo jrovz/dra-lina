@@ -378,3 +378,22 @@ Cada fase sale en su propia rama y pull request, con tests.
   - revisión del abogado de todo el texto y de los textos de autorización (`app/privacy.py`);
   - al aprobarla: `PRIVACY_POLICY_VERSION=2027-01-v1` (por ejemplo) y `PRIVACY_EFFECTIVE_DATE`;
   - la anonimización automática que anuncia la sección de conservación llega en la fase E.
+
+### Fase E — implementada (2026-12-11), falta instalarla en el VPS
+- Backend:
+  - `app/services/retention.py`: la supresión del panel y la purga automática comparten la misma función de anonimización;
+  - `flask purge-personal-data [--months N] [--dry-run]`: anonimiza a los pacientes cuya última cita (o su registro, si nunca reservaron) es anterior al plazo `PATIENT_RETENTION_MONTHS`. Una cita futura los deja dentro del plazo y una solicitud de datos abierta los excluye. También borra los tokens revocados caducados. Cada paciente queda en el log de auditoría (`patient.retention_purge`, solo ids);
+  - variables `LOG_RETENTION_DAYS` (90) y `BACKUP_RETENTION_DAYS` (30). La política publica ambos plazos, que las copias son diarias y cifradas, que la supresión llega a las copias cuando caducan y que hay un procedimiento ante incidentes.
+- Operación (`deploy/`, plantillas para el VPS):
+  - timers de systemd: purga el día 1 de cada mes y copia diaria;
+  - `backup.sh`: `pg_dump` comprimido y cifrado con la clave pública de `age` (la privada no está en el servidor), con borrado de las copias más antiguas que el plazo;
+  - journald guarda los logs de gunicorn 90 días; Nginx ya rota a 14;
+  - `deploy/README.md`: instalación, prueba de restauración y qué hacer con los suprimidos si se restaura una copia.
+- `docs/procedimiento-incidentes.md`: contener, registrar, evaluar, reportar a la SIC, avisar a los titulares y cerrar.
+- E6 (accesos): los 27 endpoints `/admin/*` exigen rol; los de pacientes y solicitudes, rol admin. El 2FA queda para después del lanzamiento.
+- Tests: 7 nuevos (`tests/test_retention.py` y uno de la política); 189 en total.
+- **Pendiente:**
+  - instalar los timers, journald y las copias al preparar el VPS, y hacer la primera prueba de restauración;
+  - aceptar el DPA del proveedor del VPS (y del correo, si se usa) y escribirlo en `PRIVACY_HOSTING_PROVIDER` (E4, D5);
+  - completar los contactos del procedimiento de incidentes y que el abogado confirme el plazo y el canal del reporte a la SIC;
+  - opcional: llevar las copias fuera del VPS (otro encargado, a nombrar en la política).

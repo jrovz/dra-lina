@@ -68,3 +68,11 @@ def test_content_hash_changes_with_text(client, app, monkeypatch):
     assert first == _policy(client)['content_hash'] and len(first) == 64
     monkeypatch.setitem(app.config, 'PATIENT_RETENTION_MONTHS', 12)
     assert _policy(client)['content_hash'] != first
+
+
+def test_policy_states_log_and_backup_retention(client, app, monkeypatch):
+    monkeypatch.setitem(app.config, 'LOG_RETENTION_DAYS', 60)
+    monkeypatch.setitem(app.config, 'BACKUP_RETENTION_DAYS', 21)
+    text = _text(_policy(client))
+    assert 'se borran a los 60 días' in text
+    assert 'copias de seguridad se borran a los 21 días' in text

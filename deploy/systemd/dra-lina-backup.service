@@ -1,0 +1,14 @@
+# Copia diaria cifrada de la base de datos. La lanza dra-lina-backup.timer.
+[Unit]
+Description=dra-lina: copia de seguridad cifrada de la base de datos
+After=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+User=dra-lina
+Group=dra-lina
+EnvironmentFile=/etc/dra-lina/backup.env
+ExecStart=/srv/dra-lina/deploy/backup.sh
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077

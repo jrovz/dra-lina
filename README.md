@@ -103,6 +103,9 @@ como «pendiente» (ver `docs/plan-habeas-data.md`):
 | `PRIVACY_CONTACT_ADDRESS`, `PRIVACY_CONTACT_EMAIL`, `PRIVACY_CONTACT_PHONE` | Contacto para consultas y reclamos sobre datos. |
 | `PRIVACY_HOSTING_PROVIDER` | Proveedor y país del servidor (encargado del tratamiento). |
 | `PATIENT_RETENTION_MONTHS` | Meses sin citas tras los que se anonimiza un paciente (por defecto 24). |
+| `LOG_RETENTION_DAYS`, `BACKUP_RETENTION_DAYS` | Días que se guardan los logs del servidor (90) y las copias de seguridad (30). La política los publica: deben coincidir con la configuración del VPS (`deploy/`). |
+
+`flask purge-personal-data` anonimiza a los pacientes sin citas dentro de `PATIENT_RETENTION_MONTHS` y borra los tokens revocados caducados (`--dry-run` para ver cuántos serían). En el VPS corre cada mes con un timer de systemd; las copias cifradas, la retención de logs y su instalación están en [`deploy/README.md`](deploy/README.md), y el procedimiento ante fugas de datos en [`docs/procedimiento-incidentes.md`](docs/procedimiento-incidentes.md).
 
 `flask create-admin --reset-password` cambia la contraseña de un administrador existente.
 Para uso no interactivo (CI, pruebas e2e) la contraseña se puede pasar en `ADMIN_PASSWORD`.

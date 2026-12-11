@@ -1,0 +1,11 @@
+[Unit]
+Description=dra-lina: purga mensual de datos personales
+
+[Timer]
+# Día 1 de cada mes a las 03:30 (hora del servidor)
+OnCalendar=*-*-01 03:30:00
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target
