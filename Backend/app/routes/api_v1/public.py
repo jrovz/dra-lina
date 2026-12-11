@@ -8,6 +8,7 @@ from flask import request, jsonify, send_from_directory
 from datetime import datetime
 from sqlalchemy.exc import IntegrityError
 from . import api_v1_bp
+from app import privacy
 from app.extensions import db, limiter
 from app.serializers import (
     post_list_schema, post_schema, services_schema, appointment_schema
@@ -159,13 +160,18 @@ def _validate_patient_fields(data):
 @api_v1_bp.route('/appointments', methods=['POST'])
 @limiter.limit('10/hour')
 def create_appointment():
-    from app.models import Patient, Appointment, Service
+    from app.models import Patient, Appointment, Service, LegalGuardian, ConsentRecord
     from app.services.booking import check_availability, validate_booking
 
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({'error': 'Se esperaba un objeto JSON'}), 400
-    required = ['name', 'document_id', 'phone', 'age', 'service_id', 'doctor_id', 'date', 'time']
+    is_minor = data.get('is_minor')
+    required = ['name', 'document_id', 'age', 'service_id', 'doctor_id', 'date', 'time']
+    # El celular del paciente es obligatorio salvo para menores: ahí el contacto es el
+    # del responsable legal.
+    if is_minor is not True:
+        required.insert(2, 'phone')
     for field in required:
         value = data.get(field)
         # age=0 es válido (bebés); solo se rechazan ausentes o vacíos
@@ -175,6 +181,20 @@ def create_appointment():
     field_error = _validate_patient_fields(data)
     if field_error:
         return jsonify({'error': field_error}), 400
+
+    # Ley 1581: señal de menor coherente con la edad, responsable legal y autorizaciones
+    age = int(data['age'])
+    privacy_error = privacy.validate_minor_flag(is_minor, age)
+    if privacy_error:
+        return jsonify({'error': privacy_error}), 400
+    guardian_data = None
+    if is_minor:
+        guardian_data, privacy_error = privacy.validate_guardian(data.get('guardian'), data['document_id'])
+        if privacy_error:
+            return jsonify({'error': privacy_error}), 400
+    privacy_error = privacy.validate_consent(data.get('consent'))
+    if privacy_error:
+        return jsonify({'error': privacy_error}), 400
 
     try:
         start_time = datetime.strptime(f"{data['date']}T{data['time']}", '%Y-%m-%dT%H:%M')
@@ -203,8 +223,8 @@ def create_appointment():
             name=data['name'].strip(),
             document_id=document_id,
             email=(data.get('email') or '').strip() or None,
-            phone=data['phone'].strip(),
-            age=int(data['age'])
+            phone=(data.get('phone') or '').strip() or None,
+            age=age
         )
         db.session.add(patient)
     # Un paciente existente NO se modifica desde el formulario público (OWASP-A01-002):
@@ -216,8 +236,30 @@ def create_appointment():
         service_id=service.id,
         doctor_id=doctor_id,
         start_time=start_time,
+        is_minor=is_minor,
     )
     db.session.add(appt)
+
+    guardian = None
+    if guardian_data:
+        guardian = LegalGuardian(appointment=appt, **guardian_data)
+        db.session.add(guardian)
+
+    # Prueba de la autorización, en la misma transacción que la cita
+    consent = data['consent']
+    db.session.add(ConsentRecord(
+        patient=patient,
+        appointment=appt,
+        policy_version=privacy.policy_version(),
+        scope_general=True,
+        scope_sensitive=True,
+        scope_reminders=bool(consent.get('reminders', False)),
+        granted_by='representante' if is_minor else 'titular',
+        guardian=guardian,
+        ip_hash=privacy.ip_hash(),
+        user_agent=privacy.user_agent(),
+        text_hash=privacy.text_hash(is_minor),
+    ))
     try:
         db.session.commit()
     except IntegrityError:
@@ -232,9 +274,16 @@ def create_appointment():
             'service_name': service.name,
             'start_time': appt.start_time,
             'status': appt.status,
+            'is_minor': appt.is_minor,
             'created_at': appt.created_at
         })
     }), 201
+
+
+@api_v1_bp.route('/privacy/consent')
+def consent_texts():
+    """Textos de autorización y versión vigente de la política (Ley 1581)."""
+    return jsonify({'data': privacy.consent_payload()})
 
 
 _MEDIA_NAME = re.compile(r'^[A-Za-z0-9_-]+\.(png|jpg|jpeg|webp)$')

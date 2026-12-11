@@ -3,12 +3,13 @@ Admin API v1 endpoints: CRUD for posts, doctors, services, appointments.
 All endpoints require an admin JWT (see app.security.admin_required).
 """
 import logging
-from datetime import datetime, timezone
+from datetime import datetime
 from flask import request, jsonify
 from flask_jwt_extended import get_jwt_identity
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash
 from . import api_v1_bp
+from app.privacy import RELATIONSHIP_LABELS
 from app.security import admin_required, audit, sanitize_html
 from app.serializers import (
     post_schema, post_list_schema,
@@ -25,14 +26,20 @@ logger = logging.getLogger(__name__)
 @admin_required
 def dashboard_stats():
     from app.models import BlogPost, User, Patient, Appointment, AppointmentStatus
-    today = datetime.now(timezone.utc).date()
+    from app.services.booking import clinic_now
+    # Las citas se guardan en hora local de la clínica: "hoy" es el de la clínica, no UTC
+    today = clinic_now().date()
     today_start = datetime.combine(today, datetime.min.time())
     today_end = datetime.combine(today, datetime.max.time())
+    today_query = Appointment.query.filter(
+        Appointment.start_time.between(today_start, today_end),
+        Appointment.status != AppointmentStatus.CANCELLED,
+    )
 
     stats = {
-        'appointments_today': Appointment.query.filter(
-            Appointment.start_time.between(today_start, today_end)
-        ).count(),
+        'appointments_today': today_query.count(),
+        # Para verificar en recepción que quien acompaña es el responsable registrado
+        'minors_today': today_query.filter(Appointment.is_minor.is_(True)).count(),
         'appointments_pending': Appointment.query.filter_by(
             status=AppointmentStatus.PENDING
         ).count(),
@@ -412,13 +419,32 @@ def admin_list_appointments():
 
     result = []
     for appt in pagination.items:
+        patient, guardian = appt.patient, appt.guardian
+        if appt.is_minor and guardian:
+            contact = {
+                'contact_name': guardian.full_name,
+                'contact_phone': guardian.phone,
+                'contact_relationship': (guardian.relationship_detail
+                                         or RELATIONSHIP_LABELS.get(guardian.relationship)),
+                'guardian_accompanies': guardian.accompanies,
+            }
+        else:
+            contact = {
+                'contact_name': patient.name if patient else None,
+                'contact_phone': patient.phone if patient else None,
+                'contact_relationship': None,
+                'guardian_accompanies': None,
+            }
         result.append({
             'id': appt.id,
-            'patient_name': appt.patient.name if appt.patient else 'Sin paciente',
+            'patient_name': patient.name if patient else 'Sin paciente',
+            'patient_document': patient.document_id if patient else None,
             'service_name': appt.service.name if appt.service else 'Sin servicio',
             'doctor_name': appt.doctor.username if appt.doctor else 'Sin doctor',
             'start_time': appt.start_time,
             'status': appt.status,
+            'is_minor': appt.is_minor,
+            **contact,
             'created_at': appt.created_at
         })
 

@@ -29,7 +29,8 @@ class Patient(db.Model):
     name = db.Column(db.String(100), nullable=False)
     document_id = db.Column(db.String(30), unique=True, nullable=False)
     email = db.Column(db.String(120), nullable=True)
-    phone = db.Column(db.String(20), nullable=False)
+    # Opcional solo para menores: el contacto es el del responsable legal (LegalGuardian)
+    phone = db.Column(db.String(20), nullable=True)
     age = db.Column(db.Integer, nullable=False)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
@@ -53,6 +54,10 @@ class Appointment(db.Model):
     doctor_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
     doctor = db.relationship('User', foreign_keys=[doctor_id], backref='doctor_appointments')
     service = db.relationship('Service')
+    # Señal explícita de quien reserva: la cita es para un menor de edad. Vive en la
+    # cita (no en el paciente) porque el paciente cumple años.
+    is_minor = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    guardian = db.relationship('LegalGuardian', backref='appointment', uselist=False)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
     __table_args__ = (
@@ -63,6 +68,53 @@ class Appointment(db.Model):
             sqlite_where=db.text("status != 'cancelada'"),
         ),
     )
+
+
+class LegalGuardian(db.Model):
+    """Padre, madre o representante legal que acompaña a un menor a una cita.
+
+    Uno por cita: quien acompaña puede cambiar de una visita a otra. Es titular de
+    sus propios datos (Ley 1581): entra en exportación, rectificación y supresión.
+    """
+    DOCUMENT_TYPES = ('CC', 'CE', 'PA', 'PPT')
+    RELATIONSHIPS = ('madre', 'padre', 'tutor_legal', 'otro_representante')
+
+    id = db.Column(db.Integer, primary_key=True)
+    appointment_id = db.Column(db.Integer, db.ForeignKey('appointment.id'), nullable=False, unique=True)
+    full_name = db.Column(db.String(100), nullable=False)
+    document_type = db.Column(db.String(5), nullable=False)
+    document_number = db.Column(db.String(30), nullable=False)
+    relationship = db.Column(db.String(30), nullable=False)
+    relationship_detail = db.Column(db.String(60), nullable=True)
+    phone = db.Column(db.String(20), nullable=False)
+    email = db.Column(db.String(120), nullable=True)
+    accompanies = db.Column(db.Boolean, nullable=False, default=True)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class ConsentRecord(db.Model):
+    """Prueba de la autorización de tratamiento de datos (Ley 1581 art. 9).
+
+    Nunca se sobrescribe: cada reserva crea un registro. Revocar llena revoked_at.
+    """
+    id = db.Column(db.Integer, primary_key=True)
+    patient_id = db.Column(db.Integer, db.ForeignKey('patient.id'), nullable=False, index=True)
+    appointment_id = db.Column(db.Integer, db.ForeignKey('appointment.id'), nullable=True)
+    policy_version = db.Column(db.String(40), nullable=False)
+    scope_general = db.Column(db.Boolean, nullable=False)
+    scope_sensitive = db.Column(db.Boolean, nullable=False)
+    scope_reminders = db.Column(db.Boolean, nullable=False, default=False)
+    granted_by = db.Column(db.String(20), nullable=False)  # 'titular' | 'representante'
+    guardian_id = db.Column(db.Integer, db.ForeignKey('legal_guardian.id'), nullable=True)
+    ip_hash = db.Column(db.String(64), nullable=True)
+    user_agent = db.Column(db.String(200), nullable=True)
+    text_hash = db.Column(db.String(64), nullable=False)
+    granted_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    revoked_at = db.Column(db.DateTime, nullable=True)
+
+    patient = db.relationship('Patient', backref='consents')
+    appointment = db.relationship('Appointment', backref='consents')
+    guardian = db.relationship('LegalGuardian')
 
 
 class BlogPost(db.Model):

@@ -96,7 +96,7 @@ export class ApiError extends Error {
 import type {
     PaginatedResponse, ApiResponse, BlogPostListItem, BlogPost,
     Doctor, Service, LoginResponse, DashboardStats, Appointment, TaskStatus,
-    NextSlot, DaySchedule
+    NextSlot, DaySchedule, ConsentInfo, GuardianInput
 } from './types';
 
 export async function fetchPosts(page = 1, category?: string) {
@@ -126,9 +126,16 @@ export async function fetchServices() {
     return request<ApiResponse<Service[]>>('/api/v1/services');
 }
 
+export async function fetchConsentInfo() {
+    return request<{ data: ConsentInfo }>('/api/v1/privacy/consent');
+}
+
 export async function createAppointment(data: {
-    name: string; document_id: string; phone: string; age: number;
+    name: string; document_id: string; phone?: string; age: number;
     email?: string; service_id: number; doctor_id: number; date: string; time: string;
+    is_minor: boolean;
+    guardian?: GuardianInput;
+    consent: { policy_version: string; general: boolean; sensitive: boolean; reminders: boolean };
 }) {
     return request<{ data: Appointment }>('/api/v1/appointments', {
         method: 'POST', body: JSON.stringify(data),

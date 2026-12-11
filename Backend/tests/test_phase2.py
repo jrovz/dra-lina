@@ -36,6 +36,8 @@ def _payload(doctor, service, **overrides):
         'name': 'Paciente Prueba', 'document_id': f'DOC-{_uid()}', 'phone': '3001234567',
         'age': 30, 'service_id': service.id, 'doctor_id': doctor.id,
         'date': tomorrow.isoformat(), 'time': '09:00',
+        'is_minor': False,
+        'consent': {'policy_version': 'test-v1', 'general': True, 'sensitive': True},
     }
     data.update(overrides)
     return data
@@ -227,7 +229,10 @@ def test_booking_uses_clinic_timezone(app, booking_setup, monkeypatch):
 
 def test_booking_accepts_age_zero(client, booking_setup):
     doctor, service = booking_setup
-    res = client.post('/api/v1/appointments', json=_payload(doctor, service, age=0, time='11:00'))
+    res = client.post('/api/v1/appointments', json=_payload(
+        doctor, service, age=0, time='11:00', is_minor=True, phone='',
+        guardian={'full_name': 'Madre Prueba', 'document_type': 'CC', 'document_number': '12345678',
+                  'relationship': 'madre', 'phone': '3001234567', 'accompanies': True}))
     assert res.status_code == 201
 
 

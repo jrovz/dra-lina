@@ -47,11 +47,12 @@ export default function AppointmentsPage() {
             </div>
 
             <div className="mt-6 bg-white rounded-2xl border border-slate-100 overflow-x-auto">
-                <table className="w-full min-w-[800px]">
+                <table className="w-full min-w-[960px]">
                     <caption className="sr-only">Citas registradas</caption>
                     <thead className="bg-slate-50 text-sm text-slate-700">
                         <tr>
                             <th scope="col" className="text-left px-5 py-3 font-bold">Paciente</th>
+                            <th scope="col" className="text-left px-5 py-3 font-bold">Contacto</th>
                             <th scope="col" className="text-left px-5 py-3 font-bold">Servicio</th>
                             <th scope="col" className="text-left px-5 py-3 font-bold">Doctor</th>
                             <th scope="col" className="text-left px-5 py-3 font-bold">Fecha</th>
@@ -61,10 +62,31 @@ export default function AppointmentsPage() {
                     </thead>
                     <tbody className="divide-y divide-slate-50">
                         {isLoading ? [...Array(5)].map((_, i) => (
-                            <tr key={i}><td colSpan={6} className="px-5 py-4"><div className="h-4 bg-slate-100 rounded animate-pulse" /></td></tr>
+                            <tr key={i}><td colSpan={7} className="px-5 py-4"><div className="h-4 bg-slate-100 rounded animate-pulse" /></td></tr>
                         )) : appointments.map((appt) => (
                             <tr key={appt.id} className="hover:bg-slate-50/50">
-                                <td className="px-5 py-3 text-sm font-medium text-slate-900">{appt.patient_name}</td>
+                                <td className="px-5 py-3 text-sm">
+                                    <span className="flex flex-wrap items-center gap-2">
+                                        <span className="font-medium text-slate-900">{appt.patient_name}</span>
+                                        {appt.is_minor && (
+                                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">
+                                                Menor
+                                            </span>
+                                        )}
+                                    </span>
+                                    {appt.patient_document && <span className="block text-slate-600">Doc. {appt.patient_document}</span>}
+                                </td>
+                                <td className="px-5 py-3 text-sm text-slate-700">
+                                    {appt.is_minor ? (
+                                        <>
+                                            <span className="block font-medium text-slate-900">{appt.contact_name ?? "Sin responsable registrado"}</span>
+                                            {appt.contact_relationship && <span className="block">{appt.contact_relationship} · acompaña al menor</span>}
+                                        </>
+                                    ) : null}
+                                    {appt.contact_phone
+                                        ? <a href={`tel:${appt.contact_phone}`} className="font-medium text-indigo-700 underline-offset-2 hover:underline">{appt.contact_phone}</a>
+                                        : <span className="text-slate-600">Sin celular</span>}
+                                </td>
                                 <td className="px-5 py-3 text-sm text-slate-700">{appt.service_name}</td>
                                 <td className="px-5 py-3 text-sm text-slate-700">{appt.doctor_name}</td>
                                 <td className="px-5 py-3 text-sm text-slate-700">

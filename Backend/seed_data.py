@@ -69,7 +69,10 @@ POSTS = [
 
 PATIENTS = [
     {'name': 'Paciente Demo Uno', 'document_id': 'DEMO-0001', 'phone': '3000000001', 'age': 34},
-    {'name': 'Paciente Demo Dos', 'document_id': 'DEMO-0002', 'phone': '3000000002', 'age': 8},
+    # Menor de edad: sin celular propio; el contacto es su responsable legal
+    {'name': 'Paciente Demo Dos', 'document_id': 'DEMO-0002', 'phone': None, 'age': 8,
+     'guardian': {'full_name': 'Acudiente Demo', 'document_type': 'CC', 'document_number': 'DEMO-9002',
+                  'relationship': 'madre', 'phone': '3000000002'}},
 ]
 
 
@@ -92,7 +95,7 @@ def _next_weekday(start, weekday):
 def seed():
     from app.extensions import db
     from app.models import (
-        Appointment, BlogPost, DoctorProfile, Patient, Service, User, WorkSchedule
+        Appointment, BlogPost, DoctorProfile, LegalGuardian, Patient, Service, User, WorkSchedule
     )
 
     created = {'servicios': 0, 'médicos': 0, 'horarios': 0, 'artículos': 0, 'pacientes': 0, 'citas': 0}
@@ -140,10 +143,14 @@ def seed():
             doctor = doctors[i % len(doctors)]
             day, (start, _) = next(iter(DOCTORS[i % len(DOCTORS)]['schedule'].items()))
             date = _next_weekday(datetime.now().date(), day)
-            db.session.add(Appointment(
+            appt = Appointment(
                 patient=patient, service_id=services[0].id, doctor_id=doctor.id,
                 start_time=datetime.combine(date, time.fromisoformat(start)),
-            ))
+                is_minor='guardian' in data,
+            )
+            db.session.add(appt)
+            if 'guardian' in data:
+                db.session.add(LegalGuardian(appointment=appt, accompanies=True, **data['guardian']))
             created['citas'] += 1
 
     db.session.commit()
