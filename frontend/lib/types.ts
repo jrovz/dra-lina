@@ -49,7 +49,34 @@ export interface Appointment {
     doctor_name: string;
     start_time: string;
     status: string;
+    is_minor: boolean;
+    patient_document?: string;
+    /** Contacto para confirmar: el paciente, o su responsable legal si es menor */
+    contact_name?: string | null;
+    contact_phone?: string | null;
+    contact_relationship?: string | null;
+    guardian_accompanies?: boolean | null;
     created_at: string;
+}
+
+/** Textos de autorización (Ley 1581) que sirve la API: una sola fuente con lo que se registra. */
+export interface ConsentInfo {
+    policy_version: string;
+    texts: { general: string; sensitive: string; reminders: string; guardian_declaration: string };
+    document_types: { value: string; label: string }[];
+    relationships: { value: string; label: string }[];
+    adult_age: number;
+}
+
+export interface GuardianInput {
+    full_name: string;
+    document_type: string;
+    document_number: string;
+    relationship: string;
+    relationship_detail?: string;
+    phone: string;
+    email?: string;
+    accompanies: boolean;
 }
 
 export interface DashboardStats {
@@ -59,6 +86,7 @@ export interface DashboardStats {
     posts_draft: number;
     doctors_count: number;
     patients_count: number;
+    minors_today: number;
 }
 
 export interface AuthUser {

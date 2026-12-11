@@ -34,6 +34,11 @@ class Config:
     CELERY_BROKER_URL = os.getenv('REDIS_URL', 'redis://localhost:6379/0')
     CELERY_RESULT_BACKEND = os.getenv('REDIS_URL', 'redis://localhost:6379/0')
 
+    # Versión vigente de la Política de Tratamiento de Datos (Ley 1581). Cada
+    # autorización guarda la versión que aceptó el titular; al cambiar el texto,
+    # se sube la versión. "borrador" = textos pendientes de revisión legal.
+    PRIVACY_POLICY_VERSION = os.getenv('PRIVACY_POLICY_VERSION', '2026-12-borrador')
+
     # Zona horaria de la clínica: las citas se guardan en hora local sin zona
     CLINIC_TIMEZONE = os.getenv('CLINIC_TIMEZONE', 'America/Bogota')
 
@@ -74,6 +79,7 @@ class TestingConfig(Config):
     JWT_SECRET_KEY = 'test-jwt-secret-key-not-for-production'
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=5)
     RATELIMIT_ENABLED = False
+    PRIVACY_POLICY_VERSION = 'test-v1'
 
 
 config = {

@@ -61,6 +61,13 @@ class AppointmentSchema(Schema):
     doctor_name = fields.String()
     start_time = fields.DateTime(format='%Y-%m-%dT%H:%M:%S')
     status = fields.String()
+    is_minor = fields.Boolean()
+    patient_document = fields.String()
+    # Contacto para confirmar la cita: el paciente, o su responsable legal si es menor
+    contact_name = fields.String()
+    contact_phone = fields.String(allow_none=True)
+    contact_relationship = fields.String(allow_none=True)
+    guardian_accompanies = fields.Boolean(allow_none=True)
     created_at = fields.DateTime(format='%Y-%m-%dT%H:%M:%S')
 
 
@@ -80,6 +87,7 @@ class DashboardStatsSchema(Schema):
     posts_draft = fields.Integer()
     doctors_count = fields.Integer()
     patients_count = fields.Integer()
+    minors_today = fields.Integer()
 
 
 # Singleton instances
