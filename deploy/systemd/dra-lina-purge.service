@@ -1,0 +1,17 @@
+# Purga por plazo de conservación (Ley 1581, fase E del plan de habeas data):
+# anonimiza los pacientes sin citas en PATIENT_RETENTION_MONTHS meses y borra
+# los tokens revocados que ya caducaron. La lanza dra-lina-purge.timer.
+[Unit]
+Description=dra-lina: purga de datos personales por plazo de conservación
+After=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+User=dra-lina
+Group=dra-lina
+WorkingDirectory=/srv/dra-lina/Backend
+EnvironmentFile=/etc/dra-lina/backend.env
+Environment=FLASK_APP=wsgi.py
+ExecStart=/srv/dra-lina/Backend/.venv/bin/flask purge-personal-data
+NoNewPrivileges=true
+PrivateTmp=true

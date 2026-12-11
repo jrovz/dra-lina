@@ -40,6 +40,8 @@ def controller():
 
 def _sections(c):
     months = current_app.config.get('PATIENT_RETENTION_MONTHS', 24)
+    log_days = current_app.config.get('LOG_RETENTION_DAYS', 90)
+    backup_days = current_app.config.get('BACKUP_RETENTION_DAYS', 30)
     hosting = _cfg('PRIVACY_HOSTING_PROVIDER') or PENDING
     deadlines, extensions = privacy.REQUEST_DEADLINES, privacy.REQUEST_EXTENSIONS
     return [
@@ -121,7 +123,9 @@ def _sections(c):
                 'contraseña.',
                 'Las acciones sobre datos de pacientes quedan registradas, sin copiar sus datos personales en el '
                 'registro.',
-                'Hacemos copias de seguridad periódicas.',
+                'Hacemos copias de seguridad diarias y cifradas de la base de datos.',
+                'Tenemos un procedimiento para atender incidentes de seguridad; si uno afecta sus datos, se lo '
+                'informaremos y lo reportaremos a la Superintendencia de Industria y Comercio.',
             ]),
         ]},
         {'id': 'encargados', 'title': 'Quién más trata sus datos', 'blocks': [
@@ -134,6 +138,11 @@ def _sections(c):
             _p(f'Conservamos sus datos mientras sean necesarios para las finalidades descritas. Si un paciente '
                f'no tiene citas durante {months} meses, sus datos de contacto se anonimizan. La prueba de las '
                'autorizaciones y de las solicitudes atendidas se conserva para demostrar el cumplimiento de la ley.'),
+            _ul([
+                f'Los registros técnicos del servidor, que incluyen la dirección IP, se borran a los {log_days} días.',
+                f'Las copias de seguridad se borran a los {backup_days} días. Cuando suprimimos sus datos, también '
+                f'desaparecen de las copias en ese plazo, a medida que las copias antiguas se eliminan.',
+            ]),
         ]},
         {'id': 'cambios', 'title': 'Cambios en esta política', 'blocks': [
             _p('Cada versión de esta política tiene un número y una fecha de vigencia, y cada autorización '

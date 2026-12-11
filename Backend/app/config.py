@@ -49,6 +49,10 @@ class Config:
     PRIVACY_HOSTING_PROVIDER = os.getenv('PRIVACY_HOSTING_PROVIDER', '')  # D5: proveedor y país del VPS
     # D3: meses sin citas tras los que se anonimiza un paciente (purga de la fase E)
     PATIENT_RETENTION_MONTHS = int(os.getenv('PATIENT_RETENTION_MONTHS', '24'))
+    # Días que se guardan los logs del servidor (con IP) y las copias de seguridad.
+    # Deben coincidir con logrotate y con el script de copias del VPS (deploy/).
+    LOG_RETENTION_DAYS = int(os.getenv('LOG_RETENTION_DAYS', '90'))
+    BACKUP_RETENTION_DAYS = int(os.getenv('BACKUP_RETENTION_DAYS', '30'))
 
     # Zona horaria de la clínica: las citas se guardan en hora local sin zona
     CLINIC_TIMEZONE = os.getenv('CLINIC_TIMEZONE', 'America/Bogota')
