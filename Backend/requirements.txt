@@ -89,6 +89,8 @@ h11==0.16.0
     # via
     #   httpcore
     #   httpcore2
+holidays==0.109
+    # via -r requirements.in
 httpcore==1.0.9
     # via httpx
 httpcore2==2.18.1
@@ -217,7 +219,9 @@ pydantic-core==2.50.5
 pyjwt==2.15.1
     # via flask-jwt-extended
 python-dateutil==2.9.0.post0
-    # via celery
+    # via
+    #   celery
+    #   holidays
 python-dotenv==1.2.4
     # via -r requirements.in
 pyyaml==6.0.4

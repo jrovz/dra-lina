@@ -50,6 +50,28 @@ RELATIONSHIP_LABELS = {
     'otro_representante': 'Otro representante legal',
 }
 
+# --- Solicitudes de los titulares (Ley 1581 arts. 14 y 15) ---
+# kind: 'consulta' (10 días hábiles, prórroga de 5) o 'reclamo' (15, prórroga de 8)
+REQUEST_TYPES = {
+    'consulta': {'label': 'Conocer qué datos tienen sobre mí', 'kind': 'consulta'},
+    'prueba_autorizacion': {'label': 'Pedir copia de la autorización que di', 'kind': 'consulta'},
+    'actualizacion': {'label': 'Actualizar o corregir mis datos', 'kind': 'reclamo'},
+    'revocatoria': {'label': 'Revocar la autorización', 'kind': 'reclamo'},
+    'supresion': {'label': 'Eliminar mis datos', 'kind': 'reclamo'},
+    'queja': {'label': 'Presentar una queja o reclamo', 'kind': 'reclamo'},
+}
+# Tipos en los que hay que contar qué se pide
+REQUEST_TYPES_NEED_DESCRIPTION = ('actualizacion', 'queja')
+REQUEST_DEADLINES = {'consulta': 10, 'reclamo': 15}
+REQUEST_EXTENSIONS = {'consulta': 5, 'reclamo': 8}
+REQUEST_STATUSES = {
+    'recibida': 'Recibida',
+    'en_tramite': 'En trámite',
+    'respondida': 'Respondida',
+    'rechazada': 'Rechazada',
+}
+REQUEST_OPEN_STATUSES = ('recibida', 'en_tramite')
+
 PHONE_RE = re.compile(r'^[0-9 +()-]{7,20}$')
 EMAIL_RE = re.compile(r'^\S+@\S+\.\S+$')
 DOCUMENT_RE = re.compile(r'^[A-Za-z0-9-]{3,30}$')

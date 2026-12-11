@@ -46,8 +46,14 @@ def dashboard_stats():
         'posts_published': BlogPost.query.filter_by(is_published=True).count(),
         'posts_draft': BlogPost.query.filter_by(is_published=False).count(),
         'doctors_count': User.query.filter_by(role='doctor').count(),
-        'patients_count': Patient.query.count()
+        'patients_count': Patient.query.count(),
     }
+    # Solicitudes de los titulares abiertas y las que ya pasaron su fecha límite
+    from app.models import DataRequest
+    from app.privacy import REQUEST_OPEN_STATUSES
+    open_requests = DataRequest.query.filter(DataRequest.status.in_(REQUEST_OPEN_STATUSES))
+    stats['data_requests_open'] = open_requests.count()
+    stats['data_requests_overdue'] = open_requests.filter(DataRequest.due_date < today).count()
     return jsonify({'data': dashboard_stats_schema.dump(stats)})
 
 

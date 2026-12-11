@@ -19,6 +19,7 @@ marshmallow-sqlalchemy>=1.0.0
 celery>=5.3.0
 redis>=5.0.0
 nh3
+holidays  # festivos colombianos para los plazos de Ley 1581
 
 # LangChain
 langchain

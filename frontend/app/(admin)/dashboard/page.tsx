@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { fetchDashboardStats } from "@/lib/api";
 
@@ -29,7 +30,7 @@ export default function DashboardPage() {
 
             {isLoading ? (
                 <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {[...Array(7)].map((_, i) => (
+                    {[...Array(8)].map((_, i) => (
                         <div key={i} className="bg-white rounded-2xl border border-slate-200 p-5 animate-pulse">
                             <div className="h-4 w-24 bg-slate-100 rounded" />
                             <div className="mt-2 h-8 w-16 bg-slate-100 rounded" />
@@ -42,6 +43,18 @@ export default function DashboardPage() {
                     <StatsCard label="Citas de menores hoy" value={stats.minors_today}
                         note="Verifica en recepción que quien acompaña es el responsable registrado." />
                     <StatsCard label="Citas pendientes" value={stats.appointments_pending} />
+                    <div className={`rounded-2xl border p-5 ${stats.data_requests_overdue > 0 ? "border-red-300 bg-red-50" : "border-slate-200 bg-white"}`}>
+                        <p className="font-medium text-slate-700">Solicitudes de datos abiertas</p>
+                        <p className="mt-1 text-3xl font-extrabold text-slate-900">{stats.data_requests_open}</p>
+                        {stats.data_requests_overdue > 0 && (
+                            <p className="mt-2 text-sm font-bold text-red-800">
+                                {stats.data_requests_overdue} vencida{stats.data_requests_overdue === 1 ? "" : "s"}: la ley exige responder en plazo.
+                            </p>
+                        )}
+                        {stats.data_requests_open > 0 && (
+                            <Link href="/privacy-requests" className="mt-2 inline-block text-sm font-bold text-indigo-700 hover:underline">Ver solicitudes</Link>
+                        )}
+                    </div>
                     <StatsCard label="Artículos publicados" value={stats.posts_published} />
                     <StatsCard label="Artículos en borrador" value={stats.posts_draft} />
                     <StatsCard label="Médicos" value={stats.doctors_count} />

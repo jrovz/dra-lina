@@ -89,6 +89,8 @@ class DashboardStatsSchema(Schema):
     doctors_count = fields.Integer()
     patients_count = fields.Integer()
     minors_today = fields.Integer()
+    data_requests_open = fields.Integer()
+    data_requests_overdue = fields.Integer()
 
 
 # Singleton instances
