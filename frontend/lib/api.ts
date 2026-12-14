@@ -9,9 +9,15 @@ const API_BASE =
         ? (process.env.INTERNAL_API_URL || 'http://localhost:5000')
         : (process.env.NEXT_PUBLIC_API_URL || '');
 
+/**
+ * `session: false` para peticiones que no dependen de la sesión guardada (el login):
+ * no se envía el token ni se trata un 401 como "sesión caducada", así el error
+ * de credenciales llega al formulario en vez de recargar la página.
+ */
 async function request<T>(
     endpoint: string,
-    options: RequestInit = {}
+    options: RequestInit = {},
+    { session = true }: { session?: boolean } = {}
 ): Promise<T> {
     const url = `${API_BASE}${endpoint}`;
 
@@ -21,7 +27,7 @@ async function request<T>(
     };
 
     // Attach JWT if available (client-side only)
-    if (typeof window !== 'undefined') {
+    if (session && typeof window !== 'undefined') {
         const token = localStorage.getItem('access_token');
         if (token) {
             headers['Authorization'] = `Bearer ${token}`;
@@ -35,7 +41,7 @@ async function request<T>(
     const res = await fetch(url, { ...options, headers, signal: controller.signal });
     clearTimeout(timer);
 
-    if (res.status === 401 && typeof window !== 'undefined') {
+    if (session && res.status === 401 && typeof window !== 'undefined') {
         // Try refresh
         const refreshed = await tryRefreshToken();
         if (refreshed) {
@@ -184,7 +190,7 @@ export async function createAppointment(data: {
 export async function login(username: string, password: string) {
     return request<LoginResponse>('/api/v1/auth/login', {
         method: 'POST', body: JSON.stringify({ username, password }),
-    });
+    }, { session: false });
 }
 
 export async function logout() {
