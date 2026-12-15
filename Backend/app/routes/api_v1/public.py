@@ -11,7 +11,7 @@ from . import api_v1_bp
 from app import privacy
 from app.extensions import db, limiter
 from app.serializers import (
-    post_list_schema, post_schema, services_schema, appointment_schema
+    post_list_schema, public_post_schema, services_schema, appointment_schema
 )
 
 
@@ -49,7 +49,7 @@ def get_post_by_slug(slug):
         post = BlogPost.query.filter_by(id=slug, is_published=True).first() if slug.isdigit() else None
     if not post:
         return jsonify({'error': 'Post no encontrado'}), 404
-    return jsonify({'data': post_schema.dump(post)})
+    return jsonify({'data': public_post_schema.dump(post)})
 
 
 @api_v1_bp.route('/doctors')

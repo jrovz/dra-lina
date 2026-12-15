@@ -3,7 +3,7 @@ Admin API v1 endpoints: CRUD for posts, doctors, services, appointments.
 All endpoints require an admin JWT (see app.security.admin_required).
 """
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from flask import request, jsonify
 from flask_jwt_extended import get_jwt_identity
 from sqlalchemy.exc import IntegrityError
@@ -80,6 +80,29 @@ def admin_list_posts():
     })
 
 
+REVIEW_REQUIRED_MESSAGE = (
+    'Para publicar hay que confirmar que se revisó el texto completo, '
+    'las fuentes y las afirmaciones médicas.'
+)
+
+
+def _mark_reviewed(post):
+    """Guarda quién aprobó la publicación y cuándo."""
+    post.reviewed_by_id = int(get_jwt_identity())
+    post.reviewed_at = datetime.now(timezone.utc)
+
+
+@api_v1_bp.route('/admin/posts/<int:post_id>')
+@admin_required
+def admin_get_post(post_id):
+    """Artículo completo, publicado o no, para cargarlo en el editor."""
+    from app.extensions import db
+    from app.models import BlogPost
+
+    post = db.get_or_404(BlogPost, post_id)
+    return jsonify({'data': post_schema.dump(post)})
+
+
 @api_v1_bp.route('/admin/posts', methods=['POST'])
 @admin_required
 def admin_create_post():
@@ -90,6 +113,14 @@ def admin_create_post():
     if not data.get('title') or not data.get('content'):
         return jsonify({'error': 'title y content requeridos'}), 400
 
+    if 'is_published' in data and not isinstance(data['is_published'], bool):
+        return jsonify({'error': 'is_published debe ser true o false'}), 400
+
+    # Nace como borrador salvo que se pida publicar con la revisión confirmada
+    publish = data.get('is_published') is True
+    if publish and data.get('review_confirmed') is not True:
+        return jsonify({'error': REVIEW_REQUIRED_MESSAGE}), 400
+
     post = BlogPost(
         title=data['title'],
         slug=data.get('slug'),
@@ -99,11 +130,15 @@ def admin_create_post():
         references=data.get('references', ''),
         category=data.get('category'),
         author_id=int(get_jwt_identity()),
-        is_published=data.get('is_published', True)
+        is_published=publish,
     )
+    if publish:
+        _mark_reviewed(post)
     db.session.add(post)
     db.session.commit()
     audit('post.create', post_id=post.id)
+    if publish:
+        audit('post.publish', post_id=post.id)
     return jsonify({'data': post_schema.dump(post)}), 201
 
 
@@ -116,14 +151,29 @@ def admin_update_post(post_id):
     post = db.get_or_404(BlogPost, post_id)
     data = request.get_json(silent=True) or {}
 
+    if 'is_published' in data and not isinstance(data['is_published'], bool):
+        return jsonify({'error': 'is_published debe ser true o false'}), 400
+
+    # Todo guardado que deje el artículo publicado exige confirmar la revisión,
+    # también al editar uno que ya lo estaba. Despublicar no la exige.
+    will_be_published = data['is_published'] is True if 'is_published' in data else post.is_published
+    if will_be_published and data.get('review_confirmed') is not True:
+        return jsonify({'error': REVIEW_REQUIRED_MESSAGE}), 400
+
     for field in ['title', 'slug', 'content', 'featured_image_url', 'seo_keywords',
-                  'references', 'category', 'is_published']:
+                  'references', 'category']:
         if field in data:
             value = data[field]
             setattr(post, field, sanitize_html(value) if field == 'content' else value)
+    if 'is_published' in data:
+        post.is_published = data['is_published'] is True
+    if will_be_published:
+        _mark_reviewed(post)
 
     db.session.commit()
     audit('post.update', post_id=post.id)
+    if will_be_published:
+        audit('post.publish', post_id=post.id)
     return jsonify({'data': post_schema.dump(post)})
 
 

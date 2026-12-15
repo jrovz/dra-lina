@@ -100,7 +100,7 @@ export class ApiError extends Error {
 // --- Public Endpoints ---
 
 import type {
-    PaginatedResponse, ApiResponse, BlogPostListItem, BlogPost,
+    PaginatedResponse, ApiResponse, BlogPostListItem, BlogPost, BlogPostInput,
     Doctor, Service, LoginResponse, DashboardStats, Appointment, TaskStatus,
     NextSlot, DaySchedule, ConsentInfo, GuardianInput,
     PatientSummary, PatientFile, PatientData, GuardianData,
@@ -216,13 +216,18 @@ export async function fetchAdminPosts(page = 1) {
     return request<PaginatedResponse<BlogPostListItem>>(`/api/v1/admin/posts?page=${page}`);
 }
 
-export async function createPost(data: Partial<BlogPost>) {
+/** Artículo completo, publicado o borrador, para cargarlo en el editor. */
+export async function fetchAdminPost(id: number) {
+    return request<ApiResponse<BlogPost>>(`/api/v1/admin/posts/${id}`);
+}
+
+export async function createPost(data: BlogPostInput) {
     return request<ApiResponse<BlogPost>>('/api/v1/admin/posts', {
         method: 'POST', body: JSON.stringify(data),
     });
 }
 
-export async function updatePost(id: number, data: Partial<BlogPost>) {
+export async function updatePost(id: number, data: BlogPostInput) {
     return request<ApiResponse<BlogPost>>(`/api/v1/admin/posts/${id}`, {
         method: 'PUT', body: JSON.stringify(data),
     });

@@ -41,6 +41,10 @@ class BlogPostSchema(Schema):
     created_at = fields.DateTime(format='%Y-%m-%dT%H:%M:%S')
     updated_at = fields.DateTime(format='%Y-%m-%dT%H:%M:%S')
     is_published = fields.Boolean()
+    reviewed_at = fields.DateTime(format='%Y-%m-%dT%H:%M:%S', allow_none=True)
+    reviewed_by = fields.Function(
+        lambda post: post.reviewed_by.username if post.reviewed_by else None
+    )
 
 
 class BlogPostListSchema(Schema):
@@ -99,6 +103,8 @@ services_schema = ServiceSchema(many=True)
 doctor_schema = DoctorSchema()
 doctors_schema = DoctorSchema(many=True)
 post_schema = BlogPostSchema()
+# El blog público no expone quién aprobó cada artículo (su usuario es un login del panel)
+public_post_schema = BlogPostSchema(exclude=('reviewed_by', 'reviewed_at'))
 posts_schema = BlogPostSchema(many=True)
 post_list_schema = BlogPostListSchema(many=True)
 appointment_schema = AppointmentSchema()

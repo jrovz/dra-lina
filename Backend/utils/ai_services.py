@@ -118,9 +118,11 @@ def generate_blog_draft(topic: str, tone: str = "profesional y empático",
                 elif isinstance(ref, str):
                     references_section += f"- {ref}\n"
     
+    # El modelo redacta un borrador para que la médica lo revise y apruebe; no habla en su nombre.
     prompt = f"""
-    Eres la Dra. Lina, una reconocida especialista en salud familiar.
-    Genera un artículo de blog completo sobre: "{topic}"
+    Eres un asistente de redacción para el blog de un consultorio de medicina familiar.
+    Redacta un BORRADOR de artículo sobre: "{topic}". Una médica lo revisará, corregirá y
+    aprobará antes de publicarlo: no escribas en su nombre ni firmes el texto.
     {research_context}
     
     Requisitos:
@@ -196,7 +198,8 @@ def refine_block_content(content: str, action: str, context: str = "", model: st
     instruction = action_prompts.get(action, "Mejora este texto.")
     
     template = """
-    Eres la Dra. Lina.
+    Eres un asistente de redacción que ayuda a una médica a editar un borrador de su blog.
+    La médica revisará el resultado antes de publicarlo; no escribas en su nombre.
     Contexto: {context}
     
     Texto original:
