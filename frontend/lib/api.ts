@@ -13,11 +13,12 @@ const API_BASE =
  * `session: false` para peticiones que no dependen de la sesión guardada (el login):
  * no se envía el token ni se trata un 401 como "sesión caducada", así el error
  * de credenciales llega al formulario en vez de recargar la página.
+ * `timeoutMs` alarga la espera en el navegador (las llamadas de IA tardan minutos).
  */
 async function request<T>(
     endpoint: string,
     options: RequestInit = {},
-    { session = true }: { session?: boolean } = {}
+    { session = true, timeoutMs: clientTimeoutMs = 30000 }: { session?: boolean; timeoutMs?: number } = {}
 ): Promise<T> {
     const url = `${API_BASE}${endpoint}`;
 
@@ -33,8 +34,8 @@ async function request<T>(
             headers['Authorization'] = `Bearer ${token}`;
         }
     }
-    // Timeout: 5s for SSR, 30s for client
-    const timeoutMs = typeof window === 'undefined' ? 5000 : 30000;
+    // Timeout: 5s for SSR; 30s (or the per-call value) for client
+    const timeoutMs = typeof window === 'undefined' ? 5000 : clientTimeoutMs;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -327,29 +328,33 @@ export async function deleteService(id: number) {
 }
 
 // --- AI ---
+// Sin modelo, el backend usa el de su configuración. Las llamadas de IA esperan
+// hasta 180 s (el backend corta cada petición a Claude a los 150 s).
 
-export async function aiResearch(topic: string, model = 'gpt-4o') {
+const AI_TIMEOUT_MS = 180_000;
+
+export async function aiResearch(topic: string, model?: string) {
     return request<{ research: unknown }>('/api/v1/ai/research', {
         method: 'POST', body: JSON.stringify({ topic, model }),
-    });
+    }, { timeoutMs: AI_TIMEOUT_MS });
 }
 
-export async function aiGenerateDraft(topic: string, model = 'gpt-4o', research?: unknown) {
+export async function aiGenerateDraft(topic: string, model?: string, research?: unknown) {
     return request<{ content: unknown }>('/api/v1/ai/generate-draft', {
         method: 'POST', body: JSON.stringify({ topic, model, research }),
-    });
+    }, { timeoutMs: AI_TIMEOUT_MS });
 }
 
-export async function aiGenerateImage(title: string, model = 'dall-e-3') {
+export async function aiGenerateImage(title: string, model?: string) {
     return request<{ image_url: string }>('/api/v1/ai/generate-image', {
         method: 'POST', body: JSON.stringify({ title, model }),
-    });
+    }, { timeoutMs: AI_TIMEOUT_MS });
 }
 
-export async function aiRefineBlock(content: string, action: string, context = '', model = 'gpt-4o') {
+export async function aiRefineBlock(content: string, action: string, context = '', model?: string) {
     return request<{ refined_content: string }>('/api/v1/ai/refine-block', {
         method: 'POST', body: JSON.stringify({ content, action, context, model }),
-    });
+    }, { timeoutMs: AI_TIMEOUT_MS });
 }
 
 export async function aiSeoAnalyze(title: string, content: string, keywords: string[] = []) {

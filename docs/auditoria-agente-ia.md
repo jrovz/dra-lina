@@ -255,3 +255,30 @@ Recomendación sin cambios: lanzar con el estudio de IA desactivado, o corregir 
   - Los prompts ya no hablan como la doctora.
 - **Limitación.** La aprobación queda a nombre del usuario admin que guarda. Si la doctora no usa su propia cuenta de admin, el registro no prueba que ella revisó el artículo.
 - **Pruebas.** `Backend/tests/test_blog_review.py` (14 tests) y `frontend/e2e/blog-editor.spec.ts`.
+
+### Paso a Claude, opción A (rama `feat/ia-claude`)
+
+Plan: `docs/plan-ia-claude.md`. El flujo del editor no cambia; el texto y la búsqueda pasan a Claude a través de un solo punto, `Backend/app/services/ai/` (cliente, errores, modelos, búsqueda y prompts).
+
+- **C4 corregido.**
+  - La búsqueda usa la herramienta web de Claude (`web_search_20260318`, hasta 5 búsquedas) limitada a `AI_TRUSTED_DOMAINS` (OMS, OPS, MinSalud, INS, NIH, CDC, MedlinePlus). Se quitaron SerpAPI y el "imagina que buscaste".
+  - Las referencias las copia el código de los bloques `web_search_tool_result` de todos los tramos de la búsqueda (también los anteriores a una pausa); las que escriba el modelo se descartan.
+  - El borrador no lleva referencias en el cuerpo: se guardan aparte en `post.references`. Si el modelo escribe una sección de referencias, el código la quita. Al prompt solo llegan URLs `https` de `AI_TRUSTED_DOMAINS`, porque la investigación vuelve desde el navegador.
+  - Si la búsqueda no trae resultados, `/ai/research` responde 502 con un mensaje claro y sin contenido. `research_topic` ya no tiene respaldo que invente.
+- **M2 corregido.** El planificador usa salida estructurada (lista de preguntas, como mucho 3).
+- **A3 corregido.** Los modelos son configuración (`AI_TEXT_MODEL`, `AI_TEXT_MODELS`). Las rutas de texto rechazan con 400 un modelo fuera de la lista y, si no llega ninguno, usan el de la configuración. El selector ofrece Claude Opus 5.5 y Claude Sonnet 5.5.
+- **A6 corregido.** El editor ya no envía el modelo de texto al generar la imagen, y los textos de carga ya no dicen "DALL-E".
+- **A7 corregido.** `request()` acepta un tiempo de espera por llamada y las de IA esperan 180 s. gunicorn debe arrancar con `--timeout 180` (ver `deploy/README.md`, sección 6). Las rutas síncronas tienen un plazo total de 165 s para todas sus llamadas a Claude (`time_budget`): cada petición espera lo que queda, sin reintentos, y si no hay tiempo responde 502 con un mensaje claro.
+- **M4 y M5, resueltos de paso.** No se envía temperatura ni `thinking` (Opus 5.5 siempre piensa en modo adaptativo); el esfuerzo se fija en cada llamada. Los valores por defecto `gpt-4o` y `gpt-5.2` se quitaron de todas las capas.
+- **M8, mitigado.** Los hallazgos de la web y la investigación que llega al borrador entran al prompt entre etiquetas, con la regla de tratarlos como dato y no inventar fuentes (también sin investigación).
+- **Rechazos.** Si Claude rechaza una petición, la API la reintenta con el modelo de respaldo recomendado (`fallbacks: "default"`). Si el rechazo se mantiene, o la búsqueda sigue en pausa, se lanza `AIUnavailable`.
+- **Auditor.** El agente `auditor-ia-blog` encontró 7 problemas en la primera versión: fuentes perdidas tras una pausa, referencias inventadas posibles sin investigación, URLs del navegador sin filtrar, investigación sin delimitar, referencias duplicadas en el artículo, tiempo total sin límite y lista de modelos vacía. Todos están corregidos y cubiertos por pruebas.
+- **Pruebas.** `Backend/tests/test_ai_claude.py` (20 tests) con el cliente simulado de `tests/conftest.py`, sin llamadas reales.
+
+**Sigue abierto (queda para la opción B):**
+
+- **A4.** El borrador y los metadatos SEO aún devuelven un contenido de error en vez de 502. Ya no incluyen el texto de la excepción.
+- **M1 y M6.** Faltan las reglas médicas en los prompts y pasar las palabras clave al borrador.
+- **B1–B3.** Hay que mover las funciones de `utils/` a `app/services/ai/` y quitar LangChain, LangGraph y el puente con `sys.path`.
+- **C2 y C3.** La imagen sigue rota: falta decidir el modelo de imagen.
+- **A1 y A2.** Las llamadas siguen siendo síncronas. La investigación hace 3 llamadas seguidas dentro de 165 s; un tema difícil puede quedarse sin tiempo y dar 502. El modo asíncrono con Celery lo resolvería.

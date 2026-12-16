@@ -29,17 +29,12 @@ interface SeoResult {
     keyword_presence?: Record<string, number>;
 }
 
+// Deben coincidir con AI_TEXT_MODELS del backend (que rechaza cualquier otro).
 const AI_MODELS = [
     {
-        group: "OpenAI", options: [
-            { value: "gpt-5.2", label: "GPT-5.2 (Best)" },
-            { value: "gpt-5-mini", label: "GPT-5 Mini" },
-        ]
-    },
-    {
-        group: "Google Gemini", options: [
-            { value: "gemini-3-pro", label: "Gemini 3 Pro" },
-            { value: "gemini-3-flash", label: "Gemini 3 Flash" },
+        group: "Claude", options: [
+            { value: "claude-opus-5-5", label: "Claude Opus 5.5" },
+            { value: "claude-sonnet-5-5", label: "Claude Sonnet 5.5" },
         ]
     },
 ];
@@ -143,7 +138,7 @@ function PostEditor({ initialPost }: { initialPost: BlogPost | null }) {
     // Form state (al editar, parte del artículo guardado)
     const [title, setTitle] = useState(initialPost?.title ?? "");
     const [prompt, setPrompt] = useState("");
-    const [model, setModel] = useState("gpt-5.2");
+    const [model, setModel] = useState("claude-opus-5-5");
     const [parsed] = useState(() =>
         initialPost
             ? htmlToBlocks(initialPost.content, newBlockId)
@@ -294,9 +289,9 @@ function PostEditor({ initialPost }: { initialPost: BlogPost | null }) {
         const imgTitle = title || prompt;
         if (!imgTitle) { alert("Ingresa un título o un prompt primero"); return; }
 
-        setLoading(true); setLoadingText("Generando imagen con DALL-E...");
+        setLoading(true); setLoadingText("Generando imagen...");
         try {
-            const res = await aiGenerateImage(imgTitle, model);
+            const res = await aiGenerateImage(imgTitle);
             insertBlockAt("image", "", undefined);
             setBlocks(prev => {
                 const copy = [...prev];
@@ -342,7 +337,7 @@ function PostEditor({ initialPost }: { initialPost: BlogPost | null }) {
         const block = blocks.find(b => b.id === blockId);
         const caption = block?.caption || title || "Imagen médica";
 
-        setLoading(true); setLoadingText("Generando imagen con DALL-E 3...");
+        setLoading(true); setLoadingText("Generando imagen...");
         try {
             const res = await aiGenerateImage(caption);
             updateBlock(blockId, { imageUrl: res.image_url });

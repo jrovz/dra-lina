@@ -62,6 +62,10 @@ class Config:
     # 0 = conexión directa. No subirlo si Flask está expuesto sin proxy (sería falsificable).
     PROXY_COUNT = int(os.getenv('PROXY_COUNT', '0'))
 
+    # Estudio de IA (Claude): AI_TEXT_MODEL, AI_TEXT_MODELS y AI_TRUSTED_DOMAINS se leen
+    # del entorno en app/services/ai/ (models.py y search.py), para que valgan igual en
+    # Celery. Valores por defecto y uso: deploy/README.md, sección 6.
+
     # Generated images (local disk)
     GENERATED_IMAGES_DIR = os.getenv('GENERATED_IMAGES_DIR', 'static/generated_images')
 

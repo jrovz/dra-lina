@@ -9,11 +9,15 @@ class Reference(BaseModel):
     snippet: str = Field(default="", description="Extracto/resumen de la fuente")
 
 
-class ResearchResult(BaseModel):
-    """Esquema de resultados de investigación."""
+class ResearchSynthesis(BaseModel):
+    """Lo que escribe el modelo al sintetizar la investigación (sin referencias)."""
     puntos_clave: List[str] = Field(description="Puntos clave encontrados sobre el tema.")
     preguntas_frecuentes: List[str] = Field(description="Preguntas comunes que tienen los pacientes sobre este tema.")
     keywords_seo: List[str] = Field(description="Palabras clave relevantes para SEO relacionadas con la investigación.")
+
+
+class ResearchResult(ResearchSynthesis):
+    """Esquema de resultados de investigación: la síntesis más las fuentes reales de la búsqueda."""
     references: Optional[List[Reference]] = Field(default_factory=list, description="Referencias/fuentes usadas en la investigación.")
 
 class SeoMetadataSchema(BaseModel):
