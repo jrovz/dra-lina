@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     template: "%s | Dra. Lina",
   },
   description:
-    "Medicina y Ecografía Clínica para la familia en Rovira, Tolima. Consulta médica general y estudios ecográficos con la Dra. Lina María Valencia Arias.",
+    "Salud y Ecografía Clínica para la familia en Rovira, Tolima. Consulta médica general y estudios ecográficos con la Dra. Lina María Valencia Arias.",
   openGraph: {
     type: "website",
     locale: "es_CO",

@@ -31,7 +31,7 @@ export default function Header() {
             <nav aria-label="Principal" className="mx-auto max-w-6xl px-5 sm:px-6 h-16 flex items-center justify-between">
                 <Link href="/" className="flex flex-col leading-none min-h-11 justify-center">
                     <span className="text-lg font-extrabold tracking-tight text-slate-900">Dra. Lina</span>
-                    <span className="text-xs text-slate-600">Medicina familiar y ecografía</span>
+                    <span className="text-xs text-slate-600">Salud familiar y ecografía</span>
                 </Link>
 
                 <ul className="hidden md:flex items-center gap-7">
