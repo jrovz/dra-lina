@@ -161,7 +161,12 @@ class BlogPost(db.Model):
     author_id = db.Column(db.Integer, db.ForeignKey('user.id'))
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
-    is_published = db.Column(db.Boolean, default=True)
+    # Nace como borrador: publicar exige que una persona confirme que revisó el contenido
+    is_published = db.Column(db.Boolean, default=False)
+    # Quién aprobó la publicación y cuándo (vacío en artículos publicados antes de esta regla)
+    reviewed_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
+    reviewed_by = db.relationship('User', foreign_keys=[reviewed_by_id])
 
 
 class DoctorProfile(db.Model):

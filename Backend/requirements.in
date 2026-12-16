@@ -21,6 +21,8 @@ redis>=5.0.0
 nh3
 holidays  # festivos colombianos para los plazos de Ley 1581
 
+anthropic  # Claude: texto y búsqueda web del estudio de IA
+
 # LangChain
 langchain
 langchain-openai

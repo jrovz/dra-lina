@@ -2,23 +2,18 @@
 
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
 import {
-    createPost, updatePost, aiResearch, aiGenerateDraft,
+    createPost, updatePost, fetchAdminPost, aiResearch, aiGenerateDraft,
     aiGenerateImage, aiRefineBlock, aiSeoAnalyze, ApiError
 } from "@/lib/api";
+import type { BlogPost } from "@/lib/types";
+import { escapeHtml, htmlToBlocks, type Block, type BlockType } from "@/lib/postBlocks";
 
 // ============ TYPES ============
-
-type BlockType = "paragraph" | "heading" | "subheading" | "image" | "list" | "quote";
-
-interface Block {
-    id: string;
-    type: BlockType;
-    content: string;
-    imageUrl?: string;
-    caption?: string;
-}
 
 interface ResearchData {
     puntos_clave?: string[];
@@ -34,17 +29,12 @@ interface SeoResult {
     keyword_presence?: Record<string, number>;
 }
 
+// Deben coincidir con AI_TEXT_MODELS del backend (que rechaza cualquier otro).
 const AI_MODELS = [
     {
-        group: "OpenAI", options: [
-            { value: "gpt-5.2", label: "GPT-5.2 (Best)" },
-            { value: "gpt-5-mini", label: "GPT-5 Mini" },
-        ]
-    },
-    {
-        group: "Google Gemini", options: [
-            { value: "gemini-3-pro", label: "Gemini 3 Pro" },
-            { value: "gemini-3-flash", label: "Gemini 3 Flash" },
+        group: "Claude", options: [
+            { value: "claude-opus-5-5", label: "Claude Opus 5.5" },
+            { value: "claude-sonnet-5-5", label: "Claude Sonnet 5.5" },
         ]
     },
 ];
@@ -69,23 +59,100 @@ const AI_BLOCK_ACTIONS = [
 let blockCounter = 0;
 function newBlockId() { return `block-${blockCounter++}`; }
 
-// ============ MAIN COMPONENT ============
+type Reference = { title: string; url?: string; snippet?: string };
+
+/** Referencias guardadas: el editor las guarda como JSON; las antiguas pueden ser texto. */
+function parseReferences(raw: string | null | undefined): Reference[] | string | null {
+    if (!raw?.trim()) return null;
+    try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed.filter((r) => r && typeof r.title === "string");
+    } catch { /* texto libre */ }
+    return raw;
+}
+
+function ReferenceList({ refs }: { refs: Reference[] | string }) {
+    if (typeof refs === "string") return <p className="text-sm text-slate-700 whitespace-pre-line">{refs}</p>;
+    return (
+        <ul className="text-sm text-slate-700 list-disc pl-5 space-y-1">
+            {refs.map((r, i) => (
+                <li key={i}>
+                    {r.title}
+                    {r.url && <> — <a href={r.url} target="_blank" rel="noopener noreferrer" className="text-indigo-700 underline break-all">{r.url}</a></>}
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+/** Fecha UTC del backend ("YYYY-MM-DDTHH:MM:SS", sin zona) en hora local. */
+function formatUtc(value: string) {
+    return format(new Date(/[zZ]|[+-]\d\d:\d\d$/.test(value) ? value : `${value}Z`), "d 'de' MMMM 'de' yyyy, HH:mm", { locale: es });
+}
+
+// ============ PAGE: carga el artículo antes de editarlo ============
 
 export default function PostEditorPage() {
-    const router = useRouter();
     const params = useParams();
     const isNew = params.id === "new";
+    const postId = Number(params.id);
+
+    const { data, isLoading, isError } = useQuery({
+        queryKey: ["admin-post", postId],
+        queryFn: () => fetchAdminPost(postId),
+        enabled: !isNew,
+        // Lo que se edita debe partir de la versión guardada, no de una copia en caché
+        staleTime: 0,
+        gcTime: 0,
+    });
+
+    if (isNew) return <PostEditor initialPost={null} />;
+    if (isLoading) {
+        return (
+            <div role="status" className="flex items-center gap-3 justify-center py-12 text-slate-600">
+                <div className="w-5 h-5 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" aria-hidden="true" />
+                Cargando artículo…
+            </div>
+        );
+    }
+    if (isError || !data?.data) {
+        return (
+            <div role="alert" className="max-w-xl mx-auto mt-12 p-6 rounded-2xl border border-red-200 bg-red-50 text-red-800">
+                <p className="font-semibold">No se pudo cargar el artículo.</p>
+                <p className="text-sm mt-1">Para no sobrescribirlo, el editor no se abre. Vuelve a la lista e inténtalo de nuevo.</p>
+                <Link href="/posts" className="inline-block mt-3 text-sm font-semibold text-indigo-700 underline">Volver al blog</Link>
+            </div>
+        );
+    }
+    return <PostEditor key={data.data.id} initialPost={data.data} />;
+}
+
+// ============ EDITOR ============
+
+function PostEditor({ initialPost }: { initialPost: BlogPost | null }) {
+    const router = useRouter();
+    const params = useParams();
+    const isNew = initialPost === null;
     const queryClient = useQueryClient();
 
-    // Form state
-    const [title, setTitle] = useState("");
+    // Form state (al editar, parte del artículo guardado)
+    const [title, setTitle] = useState(initialPost?.title ?? "");
     const [prompt, setPrompt] = useState("");
-    const [model, setModel] = useState("gpt-5.2");
-    const [blocks, setBlocks] = useState<Block[]>([{ id: newBlockId(), type: "paragraph", content: "" }]);
-    const [featuredImage, setFeaturedImage] = useState("");
-    const [isPublished, setIsPublished] = useState(true);
-    const [category, setCategory] = useState("");
-    const [seoKeywordsInput, setSeoKeywordsInput] = useState("");
+    const [model, setModel] = useState("claude-opus-5-5");
+    const [parsed] = useState(() =>
+        initialPost
+            ? htmlToBlocks(initialPost.content, newBlockId)
+            : { blocks: [{ id: newBlockId(), type: "paragraph" as const, content: "" }], lossy: false }
+    );
+    const [blocks, setBlocks] = useState<Block[]>(parsed.blocks);
+    const savedReferences = parseReferences(initialPost?.references);
+    const [featuredImage, setFeaturedImage] = useState(initialPost?.featured_image_url ?? "");
+    // Estado guardado: nada se publica sin pasar por el diálogo de aprobación
+    const isPublished = initialPost?.is_published ?? false;
+    const [category, setCategory] = useState(initialPost?.category ?? "");
+    const [seoKeywordsInput, setSeoKeywordsInput] = useState(initialPost?.seo_keywords ?? "");
+    const [reviewChecked, setReviewChecked] = useState(false);
+    const reviewDialogRef = useRef<HTMLDialogElement>(null);
 
     // AI state
     const [loading, setLoading] = useState(false);
@@ -112,15 +179,16 @@ export default function PostEditorPage() {
                 case "subheading":
                     return b.content.trim() ? `<h3>${b.content}</h3>` : "";
                 case "image":
-                    const url = b.imageUrl || b.content;
-                    const alt = b.caption || "Imagen";
+                    const url = escapeHtml(b.imageUrl || b.content);
+                    const alt = escapeHtml(b.caption || "Imagen");
                     return url ? `<figure><img src="${url}" alt="${alt}"><figcaption>${alt}</figcaption></figure>` : "";
                 case "list":
                     if (!b.content.trim()) return "";
                     const items = b.content.split("\n").filter(i => i.trim()).map(i => `  <li>${i.replace(/^[-•*]\s*/, "").trim()}</li>`).join("\n");
-                    return `<ul>\n${items}\n</ul>`;
+                    const tag = b.ordered ? "ol" : "ul";
+                    return `<${tag}>\n${items}\n</${tag}>`;
                 case "quote":
-                    return b.content.trim() ? `<blockquote>${b.content}</blockquote>` : "";
+                    return b.content.trim() ? `<blockquote>${b.content.replace(/\n/g, "<br>")}</blockquote>` : "";
                 default: return "";
             }
         }).filter(Boolean).join("\n");
@@ -221,9 +289,9 @@ export default function PostEditorPage() {
         const imgTitle = title || prompt;
         if (!imgTitle) { alert("Ingresa un título o un prompt primero"); return; }
 
-        setLoading(true); setLoadingText("Generando imagen con DALL-E...");
+        setLoading(true); setLoadingText("Generando imagen...");
         try {
-            const res = await aiGenerateImage(imgTitle, model);
+            const res = await aiGenerateImage(imgTitle);
             insertBlockAt("image", "", undefined);
             setBlocks(prev => {
                 const copy = [...prev];
@@ -269,7 +337,7 @@ export default function PostEditorPage() {
         const block = blocks.find(b => b.id === blockId);
         const caption = block?.caption || title || "Imagen médica";
 
-        setLoading(true); setLoadingText("Generando imagen con DALL-E 3...");
+        setLoading(true); setLoadingText("Generando imagen...");
         try {
             const res = await aiGenerateImage(caption);
             updateBlock(blockId, { imageUrl: res.image_url });
@@ -280,20 +348,40 @@ export default function PostEditorPage() {
 
     // ============ SAVE ============
 
+    // publish=false guarda como borrador (y despublica si estaba publicado).
+    // publish=true solo se llama desde el diálogo, con la revisión confirmada.
     const saveMutation = useMutation({
-        mutationFn: () => {
+        mutationFn: ({ publish }: { publish: boolean }) => {
             const html = serializeToHTML();
+            if (!title.trim()) throw new Error("Añade un título");
             if (!html.trim()) throw new Error("Añade al menos un bloque de contenido");
             const payload = {
                 title, content: html, featured_image_url: featuredImage,
-                seo_keywords: seoKeywordsInput, category, is_published: isPublished,
-                references: researchData?.references ? JSON.stringify(researchData.references) : "",
+                seo_keywords: seoKeywordsInput, category, is_published: publish,
+                ...(publish ? { review_confirmed: true } : {}),
+                // Solo si hubo una investigación nueva con fuentes, y sin pisar en silencio las guardadas
+                ...(replaceReferences() ? { references: JSON.stringify(researchData!.references) } : {}),
             };
             return isNew ? createPost(payload) : updatePost(Number(params.id), payload);
         },
-        onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["admin-posts"] }); router.push("/posts"); },
+        onSuccess: () => {
+            reviewDialogRef.current?.close();
+            queryClient.invalidateQueries({ queryKey: ["admin-posts"] });
+            router.push("/posts");
+        },
         onError: (err) => alert(err.message),
     });
+
+    function replaceReferences() {
+        if (!researchData?.references?.length) return false;
+        if (!savedReferences) return true;
+        return confirm("La investigación nueva trae otras fuentes. ¿Reemplazar las referencias guardadas del artículo?");
+    }
+
+    function openReviewDialog() {
+        setReviewChecked(false);
+        reviewDialogRef.current?.showModal();
+    }
 
     // Close menus on outside click
     useEffect(() => {
@@ -316,6 +404,23 @@ export default function PostEditorPage() {
                         {isNew ? "Nuevo artículo" : "Editar artículo"}
                     </h1>
                     <p className="text-slate-600 mt-1">Editor por bloques con asistencia de IA</p>
+                    {parsed.lossy && (
+                        <p role="status" className="mt-3 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                            Este artículo tiene formato que el editor no maneja (tablas, código o líneas divisorias):
+                            se muestra como texto y al guardar se perderá ese formato.
+                        </p>
+                    )}
+                    <p className="mt-2 text-sm">
+                        {isPublished ? (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium">
+                                Publicado{initialPost?.reviewed_at
+                                    ? ` · revisado por ${initialPost.reviewed_by ?? "—"} el ${formatUtc(initialPost.reviewed_at)}`
+                                    : ""}
+                            </span>
+                        ) : (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-medium">Borrador: no se ve en la web</span>
+                        )}
+                    </p>
                 </header>
 
                 {/* Loading */}
@@ -569,22 +674,83 @@ export default function PostEditorPage() {
                                 placeholder="dermatología, piel..." className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:border-indigo-600" />
                         </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                        <input type="checkbox" checked={isPublished} onChange={(e) => setIsPublished(e.target.checked)} className="h-5 w-5 accent-indigo-600" id="pub" />
-                        <label htmlFor="pub" className="text-slate-700">Publicado en la web</label>
-                    </div>
                 </div>
 
-                {/* Actions */}
-                <div className="flex gap-3">
-                    <button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}
-                        className="px-6 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700 disabled:opacity-50 transition-colors">
-                        {saveMutation.isPending ? "Guardando..." : isNew ? "🚀 Publicar" : "💾 Guardar cambios"}
-                    </button>
-                    <button onClick={() => router.push("/posts")} className="px-6 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50">
+                {savedReferences && (
+                    <section aria-labelledby="refs-guardadas" className="bg-white border border-slate-200 rounded-xl p-5 mb-6">
+                        <h2 id="refs-guardadas" className="text-sm font-bold text-slate-700 mb-2">Referencias guardadas</h2>
+                        <ReferenceList refs={savedReferences} />
+                        <p className="text-xs text-slate-500 mt-2">Se conservan al guardar, salvo que una investigación nueva las reemplace.</p>
+                    </section>
+                )}
+
+                {/* Actions: guardar es siempre borrador; publicar pasa por la aprobación */}
+                <div className="flex gap-3 flex-wrap">
+                    {isPublished ? (
+                        <>
+                            <button type="button" onClick={openReviewDialog} disabled={saveMutation.isPending}
+                                className="px-6 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700 disabled:opacity-50 transition-colors">
+                                Guardar y mantener publicado…
+                            </button>
+                            <button type="button" onClick={() => saveMutation.mutate({ publish: false })} disabled={saveMutation.isPending}
+                                className="px-6 py-2.5 rounded-xl border border-amber-300 text-amber-800 font-semibold hover:bg-amber-50 disabled:opacity-50 transition-colors">
+                                {saveMutation.isPending ? "Guardando..." : "Despublicar y guardar como borrador"}
+                            </button>
+                        </>
+                    ) : (
+                        <>
+                            <button type="button" onClick={() => saveMutation.mutate({ publish: false })} disabled={saveMutation.isPending}
+                                className="px-6 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700 disabled:opacity-50 transition-colors">
+                                {saveMutation.isPending ? "Guardando..." : "Guardar borrador"}
+                            </button>
+                            <button type="button" onClick={openReviewDialog} disabled={saveMutation.isPending}
+                                className="px-6 py-2.5 rounded-xl border border-indigo-300 text-indigo-700 font-semibold hover:bg-indigo-50 disabled:opacity-50 transition-colors">
+                                Publicar…
+                            </button>
+                        </>
+                    )}
+                    <button type="button" onClick={() => router.push("/posts")} className="px-6 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50">
                         Cancelar
                     </button>
                 </div>
+
+                {/* Aprobación humana obligatoria antes de que el artículo quede en la web */}
+                <dialog ref={reviewDialogRef} aria-labelledby="review-title" aria-describedby="review-desc"
+                    className="m-auto max-w-lg w-[calc(100%-2rem)] rounded-2xl p-6 shadow-xl backdrop:bg-slate-900/40">
+                    <h2 id="review-title" className="text-lg font-bold text-slate-900">
+                        {isPublished ? "Confirmar cambios publicados" : "Publicar artículo"}
+                    </h2>
+                    <p id="review-desc" className="mt-2 text-sm text-slate-600">
+                        El artículo se verá en la web con tu nombre. Si usaste la IA, revisa que cada dato tenga
+                        una fuente real y que no haya dosis, diagnósticos ni promesas de resultado.
+                    </p>
+                    <div className="mt-4 max-h-48 overflow-y-auto rounded-lg border border-slate-200 p-3">
+                        <h3 className="text-sm font-bold text-slate-700 mb-1">Fuentes que se publicarán</h3>
+                        {researchData?.references?.length
+                            ? <ReferenceList refs={researchData.references} />
+                            : savedReferences
+                                ? <ReferenceList refs={savedReferences} />
+                                : <p className="text-sm text-slate-600">El artículo no tiene referencias.</p>}
+                    </div>
+                    <div className="mt-4 flex items-start gap-3">
+                        <input id="review-confirm" type="checkbox" checked={reviewChecked}
+                            onChange={(e) => setReviewChecked(e.target.checked)} className="mt-0.5 h-5 w-5 accent-indigo-600" />
+                        <label htmlFor="review-confirm" className="text-sm text-slate-800">
+                            Revisé el texto completo, las fuentes y las afirmaciones médicas, y apruebo su publicación.
+                        </label>
+                    </div>
+                    <div className="mt-6 flex justify-end gap-3">
+                        <button type="button" onClick={() => reviewDialogRef.current?.close()}
+                            className="px-5 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50">
+                            Cancelar
+                        </button>
+                        <button type="button" onClick={() => saveMutation.mutate({ publish: true })}
+                            disabled={!reviewChecked || saveMutation.isPending}
+                            className="px-5 py-2 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700 disabled:opacity-50 transition-colors">
+                            {saveMutation.isPending ? "Publicando..." : "Aprobar y publicar"}
+                        </button>
+                    </div>
+                </dialog>
             </div>
 
             {/* SEO Sidebar */}

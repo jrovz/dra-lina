@@ -14,7 +14,16 @@ export interface BlogPost {
     created_at: string;
     updated_at: string;
     is_published: boolean;
+    /** Usuario que aprobó la publicación y cuándo (UTC); null si nunca se aprobó */
+    reviewed_by?: string | null;
+    reviewed_at?: string | null;
 }
+
+/** Datos para crear o guardar un artículo desde el panel. */
+export type BlogPostInput = Partial<BlogPost> & {
+    /** Obligatorio para dejar el artículo publicado: confirma que una persona lo revisó */
+    review_confirmed?: boolean;
+};
 
 export interface BlogPostListItem {
     id: number;

@@ -10,6 +10,22 @@ from app.security import admin_required
 
 logger = logging.getLogger(__name__)
 
+# Plazo total de las llamadas síncronas a Claude: por debajo del --timeout 180 de
+# gunicorn y de los 180 s que espera el editor (deploy/README.md, sección 6).
+SYNC_BUDGET_SECONDS = 165
+
+
+def _text_model(data):
+    """Modelo de texto pedido, validado contra la lista permitida.
+
+    Devuelve (modelo, None) o (None, respuesta 400). Sin modelo → el de la configuración.
+    """
+    from app.services.ai import resolve_model
+    try:
+        return resolve_model(data.get('model')), None
+    except ValueError:
+        return None, (jsonify({'error': 'Modelo de IA no permitido'}), 400)
+
 
 @api_v1_bp.route('/ai/research', methods=['POST'])
 @admin_required
@@ -17,11 +33,13 @@ logger = logging.getLogger(__name__)
 def ai_research():
     data = request.get_json(silent=True) or {}
     topic = data.get('topic', '')
-    model = data.get('model', 'gpt-4o')
     async_mode = data.get('async', False)
 
     if not topic:
         return jsonify({'error': 'Tema requerido'}), 400
+    model, error = _text_model(data)
+    if error:
+        return error
 
     if async_mode:
         from app.tasks import research_topic_task
@@ -29,7 +47,13 @@ def ai_research():
         return jsonify({'task_id': task.id, 'status': 'PENDING'}), 202
 
     from utils.ai_services import research_topic
-    result = research_topic(topic, model=model)
+    from app.services.ai import AIUnavailable
+    from app.services.ai.client import time_budget
+    try:
+        with time_budget(SYNC_BUDGET_SECONDS):
+            result = research_topic(topic, model=model)
+    except AIUnavailable as exc:
+        return jsonify({'error': exc.message}), 502
     return jsonify({'research': result})
 
 
@@ -39,12 +63,14 @@ def ai_research():
 def ai_generate_draft():
     data = request.get_json(silent=True) or {}
     topic = data.get('topic', '')
-    model = data.get('model', 'gpt-4o')
     research = data.get('research')
     async_mode = data.get('async', False)
 
     if not topic:
         return jsonify({'error': 'Tema requerido'}), 400
+    model, error = _text_model(data)
+    if error:
+        return error
 
     if async_mode:
         from app.tasks import generate_draft_task
@@ -52,7 +78,9 @@ def ai_generate_draft():
         return jsonify({'task_id': task.id, 'status': 'PENDING'}), 202
 
     from utils.ai_services import generate_blog_draft
-    result = generate_blog_draft(topic, model=model, research=research)
+    from app.services.ai.client import time_budget
+    with time_budget(SYNC_BUDGET_SECONDS):
+        result = generate_blog_draft(topic, model=model, research=research)
     return jsonify({'content': result})
 
 
@@ -90,13 +118,17 @@ def ai_refine_block():
     content = data.get('content', '')
     action = data.get('action', 'expand')
     context = data.get('context', '')
-    model = data.get('model', 'gpt-4o')
 
     if not content:
         return jsonify({'error': 'Contenido requerido'}), 400
+    model, error = _text_model(data)
+    if error:
+        return error
 
     from utils.ai_services import refine_block_content
-    result = refine_block_content(content, action, context, model=model)
+    from app.services.ai.client import time_budget
+    with time_budget(SYNC_BUDGET_SECONDS):
+        result = refine_block_content(content, action, context, model=model)
 
     if result.startswith('Error:'):
         logger.error("Refine block failed: %s", result)

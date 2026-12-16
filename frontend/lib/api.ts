@@ -9,9 +9,16 @@ const API_BASE =
         ? (process.env.INTERNAL_API_URL || 'http://localhost:5000')
         : (process.env.NEXT_PUBLIC_API_URL || '');
 
+/**
+ * `session: false` para peticiones que no dependen de la sesión guardada (el login):
+ * no se envía el token ni se trata un 401 como "sesión caducada", así el error
+ * de credenciales llega al formulario en vez de recargar la página.
+ * `timeoutMs` alarga la espera en el navegador (las llamadas de IA tardan minutos).
+ */
 async function request<T>(
     endpoint: string,
-    options: RequestInit = {}
+    options: RequestInit = {},
+    { session = true, timeoutMs: clientTimeoutMs = 30000 }: { session?: boolean; timeoutMs?: number } = {}
 ): Promise<T> {
     const url = `${API_BASE}${endpoint}`;
 
@@ -21,21 +28,21 @@ async function request<T>(
     };
 
     // Attach JWT if available (client-side only)
-    if (typeof window !== 'undefined') {
+    if (session && typeof window !== 'undefined') {
         const token = localStorage.getItem('access_token');
         if (token) {
             headers['Authorization'] = `Bearer ${token}`;
         }
     }
-    // Timeout: 5s for SSR, 30s for client
-    const timeoutMs = typeof window === 'undefined' ? 5000 : 30000;
+    // Timeout: 5s for SSR; 30s (or the per-call value) for client
+    const timeoutMs = typeof window === 'undefined' ? 5000 : clientTimeoutMs;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     const res = await fetch(url, { ...options, headers, signal: controller.signal });
     clearTimeout(timer);
 
-    if (res.status === 401 && typeof window !== 'undefined') {
+    if (session && res.status === 401 && typeof window !== 'undefined') {
         // Try refresh
         const refreshed = await tryRefreshToken();
         if (refreshed) {
@@ -94,7 +101,7 @@ export class ApiError extends Error {
 // --- Public Endpoints ---
 
 import type {
-    PaginatedResponse, ApiResponse, BlogPostListItem, BlogPost,
+    PaginatedResponse, ApiResponse, BlogPostListItem, BlogPost, BlogPostInput,
     Doctor, Service, LoginResponse, DashboardStats, Appointment, TaskStatus,
     NextSlot, DaySchedule, ConsentInfo, GuardianInput,
     PatientSummary, PatientFile, PatientData, GuardianData,
@@ -184,7 +191,7 @@ export async function createAppointment(data: {
 export async function login(username: string, password: string) {
     return request<LoginResponse>('/api/v1/auth/login', {
         method: 'POST', body: JSON.stringify({ username, password }),
-    });
+    }, { session: false });
 }
 
 export async function logout() {
@@ -210,13 +217,18 @@ export async function fetchAdminPosts(page = 1) {
     return request<PaginatedResponse<BlogPostListItem>>(`/api/v1/admin/posts?page=${page}`);
 }
 
-export async function createPost(data: Partial<BlogPost>) {
+/** Artículo completo, publicado o borrador, para cargarlo en el editor. */
+export async function fetchAdminPost(id: number) {
+    return request<ApiResponse<BlogPost>>(`/api/v1/admin/posts/${id}`);
+}
+
+export async function createPost(data: BlogPostInput) {
     return request<ApiResponse<BlogPost>>('/api/v1/admin/posts', {
         method: 'POST', body: JSON.stringify(data),
     });
 }
 
-export async function updatePost(id: number, data: Partial<BlogPost>) {
+export async function updatePost(id: number, data: BlogPostInput) {
     return request<ApiResponse<BlogPost>>(`/api/v1/admin/posts/${id}`, {
         method: 'PUT', body: JSON.stringify(data),
     });
@@ -316,29 +328,33 @@ export async function deleteService(id: number) {
 }
 
 // --- AI ---
+// Sin modelo, el backend usa el de su configuración. Las llamadas de IA esperan
+// hasta 180 s (el backend corta cada petición a Claude a los 150 s).
 
-export async function aiResearch(topic: string, model = 'gpt-4o') {
+const AI_TIMEOUT_MS = 180_000;
+
+export async function aiResearch(topic: string, model?: string) {
     return request<{ research: unknown }>('/api/v1/ai/research', {
         method: 'POST', body: JSON.stringify({ topic, model }),
-    });
+    }, { timeoutMs: AI_TIMEOUT_MS });
 }
 
-export async function aiGenerateDraft(topic: string, model = 'gpt-4o', research?: unknown) {
+export async function aiGenerateDraft(topic: string, model?: string, research?: unknown) {
     return request<{ content: unknown }>('/api/v1/ai/generate-draft', {
         method: 'POST', body: JSON.stringify({ topic, model, research }),
-    });
+    }, { timeoutMs: AI_TIMEOUT_MS });
 }
 
-export async function aiGenerateImage(title: string, model = 'dall-e-3') {
+export async function aiGenerateImage(title: string, model?: string) {
     return request<{ image_url: string }>('/api/v1/ai/generate-image', {
         method: 'POST', body: JSON.stringify({ title, model }),
-    });
+    }, { timeoutMs: AI_TIMEOUT_MS });
 }
 
-export async function aiRefineBlock(content: string, action: string, context = '', model = 'gpt-4o') {
+export async function aiRefineBlock(content: string, action: string, context = '', model?: string) {
     return request<{ refined_content: string }>('/api/v1/ai/refine-block', {
         method: 'POST', body: JSON.stringify({ content, action, context, model }),
-    });
+    }, { timeoutMs: AI_TIMEOUT_MS });
 }
 
 export async function aiSeoAnalyze(title: string, content: string, keywords: string[] = []) {

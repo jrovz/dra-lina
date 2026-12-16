@@ -117,6 +117,25 @@ npm install
 npm run dev               # web en http://localhost:3000 (proxy de /api al backend)
 ```
 
+### 5. Pruebas
+
+Backend (desde `Backend/`, con `requirements-dev.txt` instalado):
+
+```bash
+python -m pytest
+```
+
+Pruebas end-to-end con Playwright (desde `frontend/`). Requieren el entorno virtual del backend en `Backend/.venv` y, la primera vez, el navegador de Playwright (~300 MB en `~/.cache/ms-playwright`):
+
+```bash
+npx playwright install --only-shell chromium   # solo la primera vez
+npm run test:e2e
+```
+
+Cada ejecución levanta su propio backend (puerto 5002) con una base SQLite nueva en `Backend/instance/e2e-playwright.db`, los datos de `seed_data.py` y un administrador con contraseña aleatoria; y una compilación de producción del frontend (puerto 3200, en `.next-e2e`). No toca los servidores de desarrollo ni su base de datos. Los puertos se cambian con `E2E_API_PORT` y `E2E_WEB_PORT`.
+
+Cubren: la reserva de un adulto paso a paso, la de un menor con su responsable legal desde la portada, la validación del formulario, una hora que otra persona toma antes de confirmar, el acceso y la sesión del panel, y el menú en el celular. Si algo falla, `npx playwright show-report` abre el informe con capturas y trazas.
+
 ## 🤖 Módulos de IA (`utils/`)
 
 El núcleo de inteligencia artificial ha sido refactorizado para usar patrones robustos:

@@ -87,3 +87,24 @@ Antes de lanzar, acepta y guarda (en PDF, con la fecha) el acuerdo de tratamient
 ## 5. Incidentes
 
 Ver [`docs/procedimiento-incidentes.md`](../docs/procedimiento-incidentes.md).
+
+## 6. Estudio de IA del blog (Claude)
+
+El texto y la búsqueda de fuentes del editor usan Claude (`Backend/app/services/ai/`). La imagen sigue con OpenAI.
+
+En `/etc/dra-lina/backend.env`:
+
+| Variable | Para qué | Por defecto |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | Clave de la API de Claude (Claude Console) | obligatoria en el VPS |
+| `AI_TEXT_MODEL` | Modelo de texto por defecto | `claude-opus-5-5` |
+| `AI_TEXT_MODELS` | Modelos que acepta el backend (separados por comas) | `claude-opus-5-5,claude-sonnet-5-5` |
+| `AI_TRUSTED_DOMAINS` | Dominios donde busca fuentes | OMS, OPS, MinSalud, INS, NIH, CDC, MedlinePlus |
+
+Cada llamada a Claude puede tardar hasta 150 s y el editor espera 180 s. gunicorn corta a los 30 s por defecto, así que debe arrancar con un tiempo mayor:
+
+```bash
+gunicorn --timeout 180 wsgi:app
+```
+
+En el equipo de desarrollo, en lugar de la clave sirve `ant auth login` (inicio de sesión en el navegador con una cuenta de Claude Console).

@@ -1,177 +1,136 @@
 """
 Servicios de IA para generación de contenido de blog.
-Refactorizado para usar LangChain y LangGraph.
+El texto y la búsqueda usan Claude (app/services/ai/); la imagen sigue con OpenAI/Gemini.
 """
 import os
-import json
 import re
 import logging
-from typing import List
 
-logger = logging.getLogger(__name__)
 from dotenv import load_dotenv
 
-from langchain_core.prompts import ChatPromptTemplate
-from langchain_core.output_parsers import PydanticOutputParser
-
-from .llm_config import get_llm
-from .schemas import ResearchResult, SeoMetadataSchema, BlogDraftSchema
+from app.services.ai import prompts
+from app.services.ai.search import is_trusted_url
+from .llm_config import create, parse, text_of, AIUnavailable
+from .schemas import SeoMetadataSchema, BlogDraftSchema
 from .research_graph import research_app
+
+logger = logging.getLogger(__name__)
 
 load_dotenv()
 
-# --- MODEL CONFIG ---
-# Usamos un valor por defecto para el modelo de texto, pero permitimos override
-DEFAULT_TEXT_MODEL = "gpt-5.2"
+MAX_DRAFT_SOURCES = 5
 
 
-# --- FUNCIONES REFACTORIZADAS ---
-
-def research_topic(topic: str, model: str = DEFAULT_TEXT_MODEL) -> dict:
+def research_topic(topic: str, model: str | None = None) -> dict:
     """
-    Investiga un tema usando el Agente de Investigación Profunda (LangGraph).
-    
+    Investiga un tema con el grafo planificar → buscar → sintetizar.
+
     Args:
         topic: El tema a investigar
-        model: El modelo de IA a usar (se pasa el nombre al grafo)
-        
+        model: Modelo de Claude permitido; None = el de la configuración
+
     Returns:
-        dict con puntos_clave, preguntas_frecuentes, keywords_seo
+        dict con puntos_clave, preguntas_frecuentes, keywords_seo y references
+        (las referencias salen solo de los resultados reales de la búsqueda).
+
+    Raises:
+        AIUnavailable: si la búsqueda o el modelo fallan. No hay respaldo que invente contenido.
     """
     try:
-        inputs = {"topic": topic}
-        config = {"configurable": {"model": model}}
-        result = research_app.invoke(inputs, config=config)
-        
-        # El resultado final está en el estado 'final_report'
-        if "final_report" in result and result["final_report"]:
-            return result["final_report"]
-        else:
-            return _fallback_research(topic, model)
+        result = research_app.invoke({"topic": topic}, config={"configurable": {"model": model}})
+    except AIUnavailable:
+        raise
+    except Exception:
+        logger.exception("Research graph failed for topic: %s", topic)
+        raise AIUnavailable()
 
-    except Exception as e:
-        logger.error("LangGraph research error: %s", e)
-        return _fallback_research(topic, model)
+    report = result.get("final_report")
+    if not report:
+        raise AIUnavailable()
+    return report
 
 
-def _fallback_research(topic: str, model: str) -> dict:
-    """Fallback usando una cadena simple si el grafo falla."""
-    logger.info("Using fallback research")
-    llm = get_llm(model_name=model)
-    structured_llm = llm.with_structured_output(ResearchResult)
-    
-    prompt = f"Investiga el tema: '{topic}'. Actúa como experta en salud familiar."
-    
-    try:
-        result = structured_llm.invoke(prompt)
-        return result.dict()
-    except Exception as e:
-         return {
-            "puntos_clave": [f"Error al procesar la investigación: {str(e)}"],
-            "preguntas_frecuentes": [],
-            "keywords_seo": []
-        }
+def _research_context(research: dict) -> tuple[str, list[dict]]:
+    """Convierte la investigación del editor en texto para el prompt y lista de fuentes."""
+    context = ""
+    puntos = research.get('puntos_clave', [])
+    if puntos and isinstance(puntos, list):
+        context += "\n\nPuntos clave de la investigación:\n"
+        context += "\n".join(f"- {p}" for p in puntos if isinstance(p, str))
+
+    # Preguntas frecuentes (puede ser lista de strings o de objetos)
+    faqs = research.get('preguntas_frecuentes', [])
+    if faqs and isinstance(faqs, list):
+        context += "\n\nPreguntas frecuentes a responder:\n"
+        for q in faqs:
+            if isinstance(q, str):
+                context += f"- {q}\n"
+            elif isinstance(q, dict):
+                context += f"- {q.get('pregunta', q.get('question', str(q)))}\n"
+
+    # La investigación llega del navegador: solo pasan URLs https de dominios confiables.
+    sources = []
+    for ref in research.get('references', []) or []:
+        if isinstance(ref, dict) and isinstance(ref.get('url'), str) and is_trusted_url(ref['url']):
+            sources.append({'title': str(ref.get('title') or ref['url']), 'url': ref['url']})
+    return context, sources[:MAX_DRAFT_SOURCES]
 
 
-def generate_blog_draft(topic: str, tone: str = "profesional y empático", 
-                        model: str = DEFAULT_TEXT_MODEL,
+def generate_blog_draft(topic: str, tone: str = "profesional y empático",
+                        model: str | None = None,
                         research: dict = None) -> dict:
     """
-    Genera un borrador de blog estructurado usando LangChain con salida estructurada.
-    Si se proporciona `research`, usa los puntos clave y referencias de la investigación.
+    Genera un borrador de blog estructurado con salida estructurada de Claude.
+    Si se proporciona `research`, usa sus puntos clave y fuentes. El cuerpo no
+    lleva referencias: el editor las guarda aparte (post.references) desde la
+    investigación, y se descarta cualquier sección de referencias que escriba el modelo.
     Retorna un dict con 'title' y 'blocks' (lista de ContentBlock).
     """
-    llm = get_llm(model_name=model)
-    structured_llm = llm.with_structured_output(BlogDraftSchema)
-    
-    # Construir contexto de investigación si está disponible
-    research_context = ""
-    references_section = ""
-    
+    research_context, sources = ("", [])
     if research and isinstance(research, dict):
-        # Puntos clave (lista de strings)
-        puntos = research.get('puntos_clave', [])
-        if puntos and isinstance(puntos, list):
-            research_context += "\n\nPuntos clave de la investigación:\n"
-            research_context += "\n".join(f"- {p}" for p in puntos if isinstance(p, str))
-        
-        # Preguntas frecuentes (puede ser lista de strings o de objetos)
-        faqs = research.get('preguntas_frecuentes', [])
-        if faqs and isinstance(faqs, list):
-            research_context += "\n\nPreguntas frecuentes a responder:\n"
-            for q in faqs:
-                if isinstance(q, str):
-                    research_context += f"- {q}\n"
-                elif isinstance(q, dict):
-                    research_context += f"- {q.get('pregunta', q.get('question', str(q)))}\n"
-        
-        # Referencias (puede ser lista de dicts o de strings)
-        refs = research.get('references', [])
-        if refs and isinstance(refs, list):
-            references_section = "\n\nFuentes consultadas (incluirlas al final):\n"
-            for ref in refs[:5]:
-                if isinstance(ref, dict):
-                    references_section += f"- {ref.get('title', 'Sin título')}"
-                    if ref.get('url'):
-                        references_section += f" ({ref['url']})"
-                    references_section += "\n"
-                elif isinstance(ref, str):
-                    references_section += f"- {ref}\n"
-    
-    prompt = f"""
-    Eres la Dra. Lina, una reconocida especialista en salud familiar.
-    Genera un artículo de blog completo sobre: "{topic}"
-    {research_context}
-    
-    Requisitos:
-    - Extensión: 800-1200 palabras (distribuidas en bloques)
-    - Tono: {tone}. El texto debe ser fácil de leer, entretenido y fluido.
-    - Enfoque: Trata temas de salud general y familiar.
-    - Incluir una introducción atractiva (primer bloque: paragraph).
-    - Desarrollar 3-4 secciones principales (heading + paragraphs).
-    - Responder las preguntas frecuentes si están disponibles.
-    - Incluir consejos prácticos (list blocks).
-    - Terminar con una conclusión memorable.
-    - Optimizado para SEO.
-    {references_section}
-    
-    IMPORTANTE: Si hay fuentes consultadas, incluir al final una sección "Referencias" (heading) 
-    con una lista (list block) de las fuentes con sus URLs.
-    
-    Estructura el contenido en bloques con tipos: heading, subheading, paragraph, list, quote.
-    Para listas, usa saltos de línea para separar items.
-    """
-    
+        research_context, sources = _research_context(research)
+    sources_text = "\n".join(f"- {s['title']} ({s['url']})" for s in sources)
+
+    prompt = prompts.draft_prompt(topic, tone, research_context, sources_text)
+
     try:
-        result = structured_llm.invoke(prompt)
-        return result.model_dump()
-    except Exception as e:
+        result = parse([{"role": "user", "content": prompt}], BlogDraftSchema, model=model, effort="medium")
+    except Exception:
+        logger.exception("Draft generation failed for topic: %s", topic)
         return {
             "title": topic,
-            "blocks": [{"type": "paragraph", "content": f"Error al generar contenido: {str(e)}"}]
+            "blocks": [{"type": "paragraph", "content": "Error al generar contenido. Inténtalo de nuevo."}]
         }
+
+    draft = result.model_dump()
+    draft["blocks"] = _without_reference_section(draft["blocks"])
+    return draft
+
+
+_REFERENCE_HEADINGS = re.compile(r"^\W*(referencias|fuentes|bibliograf[ií]a)\b", re.IGNORECASE)
+
+
+def _without_reference_section(blocks: list[dict]) -> list[dict]:
+    """Corta el borrador en el primer título de referencias que escriba el modelo."""
+    for i, block in enumerate(blocks):
+        if block.get("type") in ("heading", "subheading") and _REFERENCE_HEADINGS.match(block.get("content", "")):
+            return blocks[:i]
+    return blocks
 
 
 def generate_seo_metadata(title: str, content: str) -> dict:
     """
-    Genera metadatos SEO usando StructuredOutput de LangChain.
+    Genera metadatos SEO con salida estructurada (modelo de la configuración).
     """
     # Truncar contenido para el prompt
     content_preview = content[:2000] if len(content) > 2000 else content
-    
-    llm = get_llm(model_name=DEFAULT_TEXT_MODEL)
-    structured_llm = llm.with_structured_output(SeoMetadataSchema)
-    
-    prompt = f"""
-    Genera metadatos SEO para este artículo:
-    Título: {title}
-    Contenido (preview): {content_preview}
-    """
-    
+
     try:
-        result = structured_llm.invoke(prompt)
-        return result.dict()
-    except Exception as e:
+        result = parse([{"role": "user", "content": prompts.seo_prompt(title, content_preview)}],
+                       SeoMetadataSchema, effort="low", max_tokens=4000)
+        return result.model_dump()
+    except Exception:
+        logger.exception("SEO metadata generation failed")
         return {
             "meta_description": "",
             "keywords": [],
@@ -179,45 +138,22 @@ def generate_seo_metadata(title: str, content: str) -> dict:
         }
 
 
-def refine_block_content(content: str, action: str, context: str = "", model: str = DEFAULT_TEXT_MODEL) -> str:
+def refine_block_content(content: str, action: str, context: str = "", model: str | None = None) -> str:
     """
-    Refina el contenido usando LangChain.
+    Reescribe un bloque según la acción del menú IA. Un fallo devuelve "Error: ..." (la ruta responde 502).
     """
-    llm = get_llm(model_name=model)
-    
-    action_prompts = {
-        "expand": "Expande este párrafo con más detalles (2-3 párrafos extra).",
-        "shorten": "Resume este texto en 1-2 oraciones claras.",
-        "formal": "Reescribe con un tono formal y médico profesional.",
-        "casual": "Reescribe con un tono cercano y fácil de entender.",
-        "scientific": "Añade enfoque científico y datos precisos."
-    }
-    
-    instruction = action_prompts.get(action, "Mejora este texto.")
-    
-    template = """
-    Eres la Dra. Lina.
-    Contexto: {context}
-    
-    Texto original:
-    "{content}"
-    
-    Instrucción: {instruction}
-    Devuelve SOLO el texto reescrito.
-    """
-    
-    prompt = ChatPromptTemplate.from_template(template)
-    chain = prompt | llm
-    
+    instruction = prompts.REFINE_ACTIONS.get(action, prompts.REFINE_DEFAULT)
+    prompt = prompts.refine_prompt(content, instruction, context)
+
     try:
-        response = chain.invoke({
-            "content": content, 
-            "context": context, 
-            "instruction": instruction
-        })
-        return response.content.strip()
-    except Exception as e:
-        return f"Error: {str(e)}"
+        response = create([{"role": "user", "content": prompt}], model=model, effort="low", max_tokens=8000)
+        text = text_of(response)
+        if not text:
+            raise AIUnavailable()
+        return text
+    except Exception:
+        logger.exception("Refine block failed (action: %s)", action)
+        return "Error: no se pudo procesar el bloque."
 
 
 def _save_generated_image(data: bytes) -> str:
