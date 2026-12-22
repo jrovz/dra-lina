@@ -1,6 +1,6 @@
 # Operación en el VPS: conservación, copias y logs
 
-Plantillas para la fase E del plan de habeas data (`docs/plan-habeas-data.md`). Se instalan una sola vez al preparar el VPS; el despliegue con GitHub Actions solo actualiza el código.
+Plantillas para la fase E del plan de habeas data (`docs/plan-habeas-data.md`). Para el trabajo diario en el servidor (servicios, logs, actualizaciones, qué hacer cuando algo falla), ver [`docs/guia-servidor.md`](../docs/guia-servidor.md). Se instalan una sola vez al preparar el VPS; el despliegue con GitHub Actions solo actualiza el código.
 
 Suponen esta organización, que se puede ajustar en los archivos:
 

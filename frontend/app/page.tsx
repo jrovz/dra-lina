@@ -37,7 +37,7 @@ export default async function HomePage() {
                 <div className="mx-auto max-w-6xl px-5 sm:px-6 grid items-center gap-12 lg:grid-cols-[1.1fr_0.9fr]">
                     <AnimatedSection delay={0.05}>
                         <h1 className="text-[2.5rem] leading-[1.08] sm:text-6xl font-extrabold tracking-tight text-slate-900 text-balance">
-                            Medicina familiar y ecografía en Rovira
+                            Salud familiar y ecografía en Rovira
                         </h1>
                         <p className="mt-6 max-w-xl text-lg text-slate-600">
                             Soy la Dra. Lina María Valencia Arias. Atiendo a familias de Rovira y el Tolima,

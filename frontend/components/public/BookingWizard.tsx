@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { fetchDoctors, fetchServices, fetchDoctorSlots, fetchConsentInfo, createAppointment, apiErrorMessage } from "@/lib/api";
+import { fetchDoctors, fetchServices, fetchDoctorSlots, fetchConsentInfo, createAppointment, apiErrorMessage, ApiError } from "@/lib/api";
 import { formatLongDate, formatPrice, formatTime } from "@/lib/format";
 import PrivacyNotice from "./PrivacyNotice";
 
@@ -139,6 +139,7 @@ const optionClass = (selected: boolean) =>
 
 export default function BookingWizard() {
     const params = useSearchParams();
+    const queryClient = useQueryClient();
     // Prellenado desde la portada (?service=&doctor=&date=&time=)
     const [initial] = useState(() => {
         const service = Number(params.get("service")) || null;
@@ -186,6 +187,7 @@ export default function BookingWizard() {
         enabled: !!doctorId && !!date && !!serviceId,
     });
     const slots = slotsRes?.data ?? [];
+    const maxDate = slotsRes?.max_date;
 
     // Al cambiar de paso, el foco va al título del paso (WCAG 2.4.3)
     useEffect(() => {
@@ -220,6 +222,12 @@ export default function BookingWizard() {
         } else go("confirm");
     }
 
+    /** La agenda cambió: las horas libres guardadas en caché ya no valen. */
+    function refreshAgenda() {
+        queryClient.invalidateQueries({ queryKey: ["slots"] });
+        queryClient.invalidateQueries({ queryKey: ["next-slot"] });
+    }
+
     async function handleSubmit() {
         if (!service || !doctor || !consentInfo) return;
         setSubmitError("");
@@ -244,8 +252,15 @@ export default function BookingWizard() {
                 consent: { policy_version: consentInfo.policy_version, ...consent },
             });
             setDone(true);
+            refreshAgenda();
         } catch (err) {
             setSubmitError(apiErrorMessage(err, "No pudimos registrar la cita. Inténtalo de nuevo."));
+            // 409: otra persona tomó la hora. Se vuelve a la agenda actualizada; los datos se conservan.
+            if (err instanceof ApiError && err.status === 409) {
+                refreshAgenda();
+                setTime("");
+                setStep("datetime");
+            }
         } finally {
             setSubmitting(false);
         }
@@ -383,9 +398,15 @@ export default function BookingWizard() {
                 {step === "datetime" && (
                     <div>
                         <h2 ref={headingRef} tabIndex={-1} className={stepTitle}>Elige el día y la hora</h2>
+                        {submitError && (
+                            <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 font-medium text-red-800">
+                                <p>{submitError}</p>
+                                <p className="mt-1 font-normal">Elige otra hora. Conservamos los datos que ya escribiste.</p>
+                            </div>
+                        )}
                         <div className="mt-5">
                             <label htmlFor="fecha" className="block font-bold text-slate-900">Día</label>
-                            <input id="fecha" type="date" value={date} min={format(new Date(), "yyyy-MM-dd")}
+                            <input id="fecha" type="date" value={date} min={format(new Date(), "yyyy-MM-dd")} max={maxDate}
                                 onChange={(e) => { setDate(e.target.value); setTime(""); }}
                                 className="mt-2 w-full sm:w-64 min-h-12 rounded-xl border border-slate-300 px-4 text-slate-900 focus:border-indigo-600" />
                         </div>
@@ -411,7 +432,13 @@ export default function BookingWizard() {
                                             ))}
                                         </div>
                                     ) : (
-                                        <p className="mt-3 text-slate-700">No hay horas libres ese día. Prueba con otra fecha.</p>
+                                        <p className="mt-3 text-slate-700">
+                                            {maxDate && date > maxDate
+                                                ? `Solo se puede reservar en línea hasta el ${formatLongDate(maxDate)}.`
+                                                : slotsRes?.closed === "festivo" ? `Ese día es festivo (${slotsRes.holiday}) y no hay atención. Prueba con otra fecha.`
+                                                : slotsRes?.closed === "bloqueo" ? "Ese día no hay atención. Prueba con otra fecha."
+                                                : "No hay horas libres ese día. Prueba con otra fecha."}
+                                        </p>
                                     )}
                                 </div>
                             </fieldset>

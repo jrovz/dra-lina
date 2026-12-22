@@ -60,6 +60,11 @@ class Appointment(db.Model):
     # cita (no en el paciente) porque el paciente cumple años.
     is_minor = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     guardian = db.relationship('LegalGuardian', backref='appointment', uselist=False)
+    # Lo que escribió quien reservó. La reserva pública no modifica la ficha de un paciente
+    # existente (OWASP-A01-002): el panel compara estos datos con los de la ficha.
+    booked_name = db.Column(db.String(100), nullable=True)
+    contact_phone = db.Column(db.String(20), nullable=True)
+    contact_email = db.Column(db.String(120), nullable=True)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
     __table_args__ = (
@@ -176,10 +181,13 @@ class DoctorProfile(db.Model):
     specialty = db.Column(db.String(100), nullable=False)
     bio = db.Column(db.Text)
     color = db.Column(db.String(20), default='#3b82f6')
+    # Los festivos nacionales se cierran salvo para quien atienda en festivo
+    works_holidays = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     user = db.relationship('User', backref=db.backref('doctor_profile', uselist=False))
 
 
 class WorkSchedule(db.Model):
+    """Una franja de atención. Un médico puede tener varias el mismo día (mañana y tarde)."""
     id = db.Column(db.Integer, primary_key=True)
     doctor_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     day_of_week = db.Column(db.Integer, nullable=False)
@@ -188,6 +196,16 @@ class WorkSchedule(db.Model):
     is_active = db.Column(db.Boolean, default=True)
     doctor = db.relationship('User', backref='work_schedules')
 
+
+class ScheduleBlock(db.Model):
+    """Días completos sin atención (vacaciones, congresos). Sin médico = todo el consultorio."""
+    id = db.Column(db.Integer, primary_key=True)
+    doctor_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    start_date = db.Column(db.Date, nullable=False)
+    end_date = db.Column(db.Date, nullable=False)  # incluido
+    reason = db.Column(db.String(100), nullable=True)  # solo para el panel
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+    doctor = db.relationship('User')
 
 
 class RevokedToken(db.Model):

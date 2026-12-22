@@ -4,7 +4,7 @@ Plataforma web para la Dra. Lina, desarrollada con una API en **Flask** y una we
 
 ## 🚀 Características Principales
 
-*   **Gestión de Citas**: Sistema de reservas para pacientes (lógica en `Backend/app/services/booking.py`).
+*   **Gestión de Citas**: Sistema de reservas para pacientes (lógica en `Backend/app/services/booking.py`). Cada médico puede tener varias franjas por día; los festivos nacionales se cierran solos (salvo para quien atienda en festivo), y desde el panel se bloquean fechas y se reprograman citas.
 *   **Gestión de Contenidos (Blog)**: Editor de blog con soporte de IA.
 *   **Agente de Investigación IA**: Utiliza **LangChain** y **LangGraph** para investigar temas médicos, generar estructuras y redactar borradores completos.
 *   **Generación de Imágenes**: Integración con DALL-E 3 y Google Imagen 3.
@@ -87,7 +87,9 @@ python seed_data.py       # opcional, solo desarrollo: servicios, médicos, hora
 flask run --debug         # API en http://localhost:5000
 ```
 
-Otras variables: `CLINIC_TIMEZONE` (por defecto `America/Bogota`; las citas se guardan en esa hora local)
+Otras variables: `CLINIC_TIMEZONE` (por defecto `America/Bogota`; las citas se guardan en esa hora local),
+`BOOKING_MAX_DAYS_AHEAD` (días de antelación máxima al reservar en línea, por defecto 90),
+`BOOKING_MAX_ACTIVE_PER_PATIENT` (citas futuras activas por documento en la reserva en línea, por defecto 3)
 y `PROXY_COUNT`, el número de proxies de confianza delante de Flask (Next.js, Nginx) para que los límites
 de peticiones usen la IP real del cliente. En local vale 1 (el proxy de `next dev`); en producción ajústalo
 a tu despliegue y no lo subas si Flask queda expuesto directamente.
@@ -105,7 +107,7 @@ como «pendiente» (ver `docs/plan-habeas-data.md`):
 | `PATIENT_RETENTION_MONTHS` | Meses sin citas tras los que se anonimiza un paciente (por defecto 24). |
 | `LOG_RETENTION_DAYS`, `BACKUP_RETENTION_DAYS` | Días que se guardan los logs del servidor (90) y las copias de seguridad (30). La política los publica: deben coincidir con la configuración del VPS (`deploy/`). |
 
-`flask purge-personal-data` anonimiza a los pacientes sin citas dentro de `PATIENT_RETENTION_MONTHS` y borra los tokens revocados caducados (`--dry-run` para ver cuántos serían). En el VPS corre cada mes con un timer de systemd; las copias cifradas, la retención de logs y su instalación están en [`deploy/README.md`](deploy/README.md), y el procedimiento ante fugas de datos en [`docs/procedimiento-incidentes.md`](docs/procedimiento-incidentes.md).
+`flask purge-personal-data` anonimiza a los pacientes sin citas dentro de `PATIENT_RETENTION_MONTHS` y borra los tokens revocados caducados (`--dry-run` para ver cuántos serían). En el VPS corre cada mes con un timer de systemd; las copias cifradas, la retención de logs y su instalación están en [`deploy/README.md`](deploy/README.md) (el manejo diario del servidor, en [`docs/guia-servidor.md`](docs/guia-servidor.md)), y el procedimiento ante fugas de datos en [`docs/procedimiento-incidentes.md`](docs/procedimiento-incidentes.md).
 
 `flask create-admin --reset-password` cambia la contraseña de un administrador existente.
 Para uso no interactivo (CI, pruebas e2e) la contraseña se puede pasar en `ADMIN_PASSWORD`.

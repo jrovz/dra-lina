@@ -128,6 +128,11 @@ export default function PatientFilePage() {
                                         <td className="py-2 pr-4 text-slate-800">
                                             {fmt(a.start_time)}
                                             {a.is_minor && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">Menor</span>}
+                                            {(a.booked_name || a.contact_phone || a.contact_email) && (
+                                                <span className="block text-slate-600">
+                                                    Al reservar: {[a.booked_name, a.contact_phone, a.contact_email].filter(Boolean).join(" · ")}
+                                                </span>
+                                            )}
                                         </td>
                                         <td className="py-2 pr-4 text-slate-700">{a.service_name ?? "—"}</td>
                                         <td className="py-2 pr-4 text-slate-700">{a.doctor_name ?? "—"}</td>

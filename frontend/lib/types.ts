@@ -55,6 +55,7 @@ export interface Appointment {
     id: number;
     patient_name: string;
     service_name: string;
+    doctor_id?: number | null;
     doctor_name: string;
     start_time: string;
     status: string;
@@ -66,6 +67,9 @@ export interface Appointment {
     contact_phone?: string | null;
     contact_relationship?: string | null;
     guardian_accompanies?: boolean | null;
+    /** Solo si lo escrito al reservar no coincide con la ficha del paciente */
+    booked_name?: string | null;
+    record_phone?: string | null;
     created_at: string;
 }
 
@@ -150,9 +154,34 @@ export interface NextSlot {
 export interface DaySchedule {
     day_of_week: number;   // 0 = lunes
     is_active: boolean;
-    start_time: string | null;
-    end_time: string | null;
+    ranges: TimeRange[];
 }
+
+/** Franja de atención, "HH:MM". */
+export interface TimeRange {
+    start_time: string;
+    end_time: string;
+}
+
+export interface DoctorSchedule {
+    days: DaySchedule[];
+    works_holidays: boolean;
+}
+
+/** Días completos sin atención. Sin médico = todo el consultorio. */
+export interface ScheduleBlock {
+    id: number;
+    doctor_id: number | null;
+    doctor_name: string | null;
+    start_date: string;
+    end_date: string;
+    reason: string | null;
+    /** Citas pendientes o confirmadas que ya había en esos días */
+    active_appointments: number;
+}
+
+/** Por qué un día no tiene horas: festivo nacional o fecha bloqueada. */
+export type ClosedReason = "festivo" | "bloqueo" | null;
 
 // --- Pacientes (habeas data, fase D) ---
 
@@ -197,6 +226,10 @@ export interface PatientFile {
         doctor_name: string | null;
         status: string;
         is_minor: boolean;
+        /** Lo que escribió quien reservó (vacío en citas anteriores a este registro) */
+        booked_name: string | null;
+        contact_phone: string | null;
+        contact_email: string | null;
         guardian: GuardianData | null;
         created_at: string | null;
     }[];

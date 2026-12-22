@@ -147,7 +147,15 @@ test.describe("Reserva de citas", () => {
 
         await page.getByRole("button", { name: "Confirmar cita" }).click();
         // (Next añade su propio role="alert" para anunciar rutas: se filtra por texto)
-        await expect(page.getByRole("alert").filter({ hasText: /^El horario seleccionado (ya )?no está disponible$/ })).toBeVisible();
+        await expect(page.getByRole("alert").filter({ hasText: /El horario seleccionado (ya )?no está disponible/ })).toBeVisible();
         await expect(page.getByRole("heading", { name: "Cita solicitada" })).toHaveCount(0);
+
+        // Vuelve a la agenda actualizada, sin la hora ocupada, y conserva lo escrito
+        await expect(page.getByRole("heading", { name: "Elige el día y la hora" })).toBeFocused();
+        await expect(page.getByRole("radio", { name: displayTime(slot.time), exact: true })).toHaveCount(0);
+        const [next] = await freeSlots(request, slot.doctor_id, slot.date, slot.service_id);
+        await page.locator("label").filter({ hasText: new RegExp(`^${displayTime(next)}$`) }).click();
+        await page.getByRole("button", { name: "Continuar" }).click();
+        await expect(page.getByLabel("Nombre completo", { exact: true })).toHaveValue(patient.name);
     });
 });

@@ -57,6 +57,10 @@ class Config:
     # Zona horaria de la clínica: las citas se guardan en hora local sin zona
     CLINIC_TIMEZONE = os.getenv('CLINIC_TIMEZONE', 'America/Bogota')
 
+    # Límites de la reserva en línea: antelación máxima y citas activas por documento
+    BOOKING_MAX_DAYS_AHEAD = int(os.getenv('BOOKING_MAX_DAYS_AHEAD', '90'))
+    BOOKING_MAX_ACTIVE_PER_PATIENT = int(os.getenv('BOOKING_MAX_ACTIVE_PER_PATIENT', '3'))
+
     # Nº de proxies de confianza delante de Flask (Next.js, Nginx...). Se usa para
     # leer la IP real del cliente en X-Forwarded-For (límites de peticiones).
     # 0 = conexión directa. No subirlo si Flask está expuesto sin proxy (sería falsificable).

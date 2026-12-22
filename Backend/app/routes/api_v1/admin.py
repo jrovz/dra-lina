@@ -289,14 +289,26 @@ def admin_update_doctor(doctor_id):
 @admin_required
 def admin_delete_doctor(doctor_id):
     from app.extensions import db
-    from app.models import User, DoctorProfile, WorkSchedule, Appointment
+    from app.models import User, DoctorProfile, ScheduleBlock, WorkSchedule, Appointment
+    from app.services.booking import clinic_now
+    from app.services.retention import ACTIVE_APPOINTMENT_STATUSES
 
     user = db.get_or_404(User, doctor_id)
     if user.role != 'doctor':
         return jsonify({'error': 'No es un médico'}), 400
 
+    upcoming = Appointment.query.filter(
+        Appointment.doctor_id == doctor_id,
+        Appointment.status.in_(ACTIVE_APPOINTMENT_STATUSES),
+        Appointment.start_time > clinic_now(),
+    ).count()
+    if upcoming:
+        return jsonify({'error': f'No se puede eliminar: tiene citas futuras activas ({upcoming}). '
+                                 'Avisa a los pacientes y cancélalas primero.'}), 409
+
     Appointment.query.filter_by(doctor_id=doctor_id).update({'doctor_id': None})
     WorkSchedule.query.filter_by(doctor_id=doctor_id).delete()
+    ScheduleBlock.query.filter_by(doctor_id=doctor_id).delete()
     profile = DoctorProfile.query.filter_by(user_id=doctor_id).first()
     if profile:
         db.session.delete(profile)
@@ -318,79 +330,213 @@ def _get_doctor(doctor_id):
     return user
 
 
-def _schedule_payload(doctor_id):
+def _schedule_payload(doctor):
     from app.models import WorkSchedule
-    by_day = {s.day_of_week: s for s in WorkSchedule.query.filter_by(doctor_id=doctor_id)}
+    rows = WorkSchedule.query.filter_by(doctor_id=doctor.id).order_by(WorkSchedule.start_time).all()
     days = []
     for day in range(7):
-        s = by_day.get(day)
+        ranges = [r for r in rows if r.day_of_week == day]
+        active = [r for r in ranges if r.is_active]
         days.append({
             'day_of_week': day,
-            'is_active': bool(s and s.is_active),
-            'start_time': s.start_time.strftime('%H:%M') if s else None,
-            'end_time': s.end_time.strftime('%H:%M') if s else None,
+            'is_active': bool(active),
+            # En un día sin atención se devuelven las horas que tenía, por si se reactiva
+            'ranges': [{'start_time': r.start_time.strftime('%H:%M'), 'end_time': r.end_time.strftime('%H:%M')}
+                       for r in (active or ranges)],
         })
-    return days
+    profile = doctor.doctor_profile
+    return {'days': days, 'works_holidays': bool(profile and profile.works_holidays)}
 
 
 @api_v1_bp.route('/admin/doctors/<int:doctor_id>/schedule')
 @admin_required
 def admin_get_schedule(doctor_id):
-    if not _get_doctor(doctor_id):
+    doctor = _get_doctor(doctor_id)
+    if not doctor:
         return jsonify({'error': 'Médico no encontrado'}), 404
-    return jsonify({'data': _schedule_payload(doctor_id)})
+    return jsonify({'data': _schedule_payload(doctor)})
+
+
+MAX_RANGES_PER_DAY = 6
+
+
+def _parse_ranges(ranges, day):
+    """Franjas de un día ordenadas y sin solapes. Devuelve (franjas, error)."""
+    if not isinstance(ranges, list) or not 0 < len(ranges) <= MAX_RANGES_PER_DAY:
+        return None, f'Indica entre 1 y {MAX_RANGES_PER_DAY} franjas para el día {day}'
+    parsed = []
+    for item in ranges:
+        try:
+            start = datetime.strptime(item['start_time'], '%H:%M').time()
+            end = datetime.strptime(item['end_time'], '%H:%M').time()
+        except (KeyError, TypeError, ValueError):
+            return None, f'Horas inválidas para el día {day} (formato HH:MM)'
+        if start >= end:
+            return None, f'La hora de inicio debe ser anterior a la de fin (día {day})'
+        parsed.append((start, end))
+    parsed.sort()
+    if any(following[0] < previous[1] for previous, following in zip(parsed, parsed[1:])):
+        return None, f'Las franjas del día {day} se solapan'
+    return parsed, None
 
 
 @api_v1_bp.route('/admin/doctors/<int:doctor_id>/schedule', methods=['PUT'])
 @admin_required
 def admin_update_schedule(doctor_id):
-    """Reemplaza el horario semanal. Body: {"days": [{day_of_week, is_active, start_time, end_time}]}."""
+    """Reemplaza las franjas de los días enviados.
+
+    Body: {"days": [{day_of_week, is_active, ranges: [{start_time, end_time}]}], "works_holidays": bool}.
+    Un día inactivo conserva sus horas guardadas.
+    """
     from app.extensions import db
     from app.models import WorkSchedule
 
-    if not _get_doctor(doctor_id):
+    doctor = _get_doctor(doctor_id)
+    if not doctor:
         return jsonify({'error': 'Médico no encontrado'}), 404
 
-    days = (request.get_json(silent=True) or {}).get('days')
+    data = request.get_json(silent=True)
+    days = data.get('days') if isinstance(data, dict) else None
     if not isinstance(days, list):
         return jsonify({'error': "'days' debe ser una lista"}), 400
+    works_holidays = data.get('works_holidays')
+    if works_holidays is not None and not isinstance(works_holidays, bool):
+        return jsonify({'error': 'works_holidays debe ser true o false'}), 400
 
-    by_day = {s.day_of_week: s for s in WorkSchedule.query.filter_by(doctor_id=doctor_id)}
+    # Se valida todo antes de tocar la base
+    changes = {}
     for item in days:
         day = item.get('day_of_week') if isinstance(item, dict) else None
-        if not isinstance(day, int) or not 0 <= day <= 6:
+        if not isinstance(day, int) or isinstance(day, bool) or not 0 <= day <= 6:
             return jsonify({'error': 'day_of_week debe ser un entero entre 0 (lunes) y 6 (domingo)'}), 400
-
         is_active = item.get('is_active', False)
         if not isinstance(is_active, bool):
             return jsonify({'error': 'is_active debe ser true o false'}), 400
+        ranges = None
+        if is_active:
+            ranges, error = _parse_ranges(item.get('ranges'), day)
+            if error:
+                return jsonify({'error': error}), 400
+        changes[day] = ranges
 
-        schedule = by_day.get(day)
-        if not is_active:
-            if schedule:
-                schedule.is_active = False
+    for day, ranges in changes.items():
+        rows = WorkSchedule.query.filter_by(doctor_id=doctor_id, day_of_week=day)
+        if ranges is None:
+            rows.update({'is_active': False})
             continue
-
-        try:
-            start = datetime.strptime(item.get('start_time') or '', '%H:%M').time()
-            end = datetime.strptime(item.get('end_time') or '', '%H:%M').time()
-        except ValueError:
-            return jsonify({'error': f'Horas inválidas para el día {day} (formato HH:MM)'}), 400
-        if start >= end:
-            return jsonify({'error': f'La hora de inicio debe ser anterior a la de fin (día {day})'}), 400
-
-        if not schedule:
-            schedule = WorkSchedule(doctor_id=doctor_id, day_of_week=day)
-            db.session.add(schedule)
-            by_day[day] = schedule
-        schedule.start_time, schedule.end_time, schedule.is_active = start, end, True
+        rows.delete()
+        db.session.add_all([WorkSchedule(doctor_id=doctor_id, day_of_week=day, start_time=start,
+                                         end_time=end, is_active=True) for start, end in ranges])
+    if works_holidays is not None and doctor.doctor_profile:
+        doctor.doctor_profile.works_holidays = works_holidays
 
     db.session.commit()
     audit('doctor.schedule', doctor_id=doctor_id)
-    return jsonify({'data': _schedule_payload(doctor_id)})
+    return jsonify({'data': _schedule_payload(doctor)})
+
+
+# --- Días sin atención ---
+
+def _block_dict(block):
+    from app.models import Appointment
+    from app.services.retention import ACTIVE_APPOINTMENT_STATUSES
+
+    # Bloquear no mueve ni cancela las citas que ya había: el panel avisa de cuántas quedan
+    affected = Appointment.query.filter(
+        Appointment.status.in_(ACTIVE_APPOINTMENT_STATUSES),
+        Appointment.start_time >= datetime.combine(block.start_date, datetime.min.time()),
+        Appointment.start_time <= datetime.combine(block.end_date, datetime.max.time()),
+    )
+    if block.doctor_id:
+        affected = affected.filter(Appointment.doctor_id == block.doctor_id)
+    profile = block.doctor.doctor_profile if block.doctor else None
+    return {
+        'id': block.id,
+        'doctor_id': block.doctor_id,
+        'doctor_name': (profile.name if profile else block.doctor.username) if block.doctor else None,
+        'start_date': block.start_date.isoformat(),
+        'end_date': block.end_date.isoformat(),
+        'reason': block.reason,
+        'active_appointments': affected.count(),
+    }
+
+
+@api_v1_bp.route('/admin/schedule-blocks')
+@admin_required
+def admin_list_blocks():
+    """Bloqueos vigentes y futuros."""
+    from app.models import ScheduleBlock
+    from app.services.booking import clinic_now
+
+    blocks = (ScheduleBlock.query.filter(ScheduleBlock.end_date >= clinic_now().date())
+              .order_by(ScheduleBlock.start_date, ScheduleBlock.id).all())
+    return jsonify({'data': [_block_dict(b) for b in blocks]})
+
+
+@api_v1_bp.route('/admin/schedule-blocks', methods=['POST'])
+@admin_required
+def admin_create_block():
+    """Body: {start_date, end_date, doctor_id?, reason?}. Sin doctor_id cierra todo el consultorio."""
+    from app.extensions import db
+    from app.models import ScheduleBlock
+    from app.services.booking import clinic_now
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'Se esperaba un objeto JSON'}), 400
+    try:
+        start = datetime.strptime(data.get('start_date'), '%Y-%m-%d').date()
+        end = datetime.strptime(data.get('end_date'), '%Y-%m-%d').date()
+    except (TypeError, ValueError):
+        return jsonify({'error': 'Fechas inválidas (formato AAAA-MM-DD)'}), 400
+    if end < start:
+        return jsonify({'error': 'La fecha final no puede ser anterior a la inicial'}), 400
+    if end < clinic_now().date():
+        return jsonify({'error': 'Esas fechas ya pasaron'}), 400
+    if (end - start).days > 366:
+        return jsonify({'error': 'Un bloqueo no puede durar más de un año'}), 400
+    doctor_id = data.get('doctor_id')
+    if doctor_id is not None and (not isinstance(doctor_id, int) or not _get_doctor(doctor_id)):
+        return jsonify({'error': 'Médico no encontrado'}), 404
+    reason = data.get('reason') or ''
+    if not isinstance(reason, str) or len(reason.strip()) > 100:
+        return jsonify({'error': 'Motivo inválido (máximo 100 caracteres)'}), 400
+
+    block = ScheduleBlock(doctor_id=doctor_id, start_date=start, end_date=end, reason=reason.strip() or None)
+    db.session.add(block)
+    db.session.commit()
+    audit('schedule.block', block_id=block.id, doctor_id=doctor_id)
+    return jsonify({'data': _block_dict(block)}), 201
+
+
+@api_v1_bp.route('/admin/schedule-blocks/<int:block_id>', methods=['DELETE'])
+@admin_required
+def admin_delete_block(block_id):
+    from app.extensions import db
+    from app.models import ScheduleBlock
+
+    db.session.delete(db.get_or_404(ScheduleBlock, block_id))
+    db.session.commit()
+    audit('schedule.unblock', block_id=block_id)
+    return jsonify({'message': 'Bloqueo eliminado'})
 
 
 # --- Services CRUD ---
+
+def _validate_service(data):
+    """Valida los campos presentes. Una duración inválida rompe el cálculo de horas libres."""
+    if 'name' in data and (not isinstance(data['name'], str) or not 0 < len(data['name'].strip()) <= 100):
+        return 'Nombre inválido (máximo 100 caracteres)'
+    if 'duration_minutes' in data:
+        duration = data['duration_minutes']
+        if not isinstance(duration, int) or isinstance(duration, bool) or not 5 <= duration <= 480:
+            return 'La duración debe ser un número entero entre 5 y 480 minutos'
+    if 'price' in data:
+        price = data['price']
+        if not isinstance(price, (int, float)) or isinstance(price, bool) or not 0 <= price < 1e9:
+            return 'El precio debe ser un número igual o mayor que 0'
+    return None
+
 
 @api_v1_bp.route('/admin/services')
 @admin_required
@@ -408,6 +554,9 @@ def admin_create_service():
     data = request.get_json(silent=True) or {}
     if not data.get('name') or data.get('price') is None:
         return jsonify({'error': 'name y price requeridos'}), 400
+    error = _validate_service(data)
+    if error:
+        return jsonify({'error': error}), 400
 
     service = Service(
         name=data['name'],
@@ -429,6 +578,10 @@ def admin_update_service(service_id):
     service = db.get_or_404(Service, service_id)
     data = request.get_json(silent=True) or {}
 
+    error = _validate_service(data)
+    if error:
+        return jsonify({'error': error}), 400
+
     for field in ['name', 'duration_minutes', 'price']:
         if field in data:
             setattr(service, field, data[field])
@@ -442,9 +595,11 @@ def admin_update_service(service_id):
 @admin_required
 def admin_delete_service(service_id):
     from app.extensions import db
-    from app.models import Service
+    from app.models import Appointment, Service
 
     service = db.get_or_404(Service, service_id)
+    if Appointment.query.filter_by(service_id=service_id).first():
+        return jsonify({'error': 'No se puede eliminar: hay citas registradas con este servicio'}), 409
     db.session.delete(service)
     db.session.commit()
     audit('service.delete', service_id=service_id)
@@ -452,6 +607,13 @@ def admin_delete_service(service_id):
 
 
 # --- Appointments Management ---
+
+def _differs(booked, recorded):
+    """Lo escrito al reservar no coincide con la ficha (ignora mayúsculas, espacios y signos)."""
+    def normalize(value):
+        return ''.join(ch for ch in (value or '').casefold() if ch.isalnum())
+    return bool(booked) and normalize(booked) != normalize(recorded)
+
 
 @api_v1_bp.route('/admin/appointments')
 @admin_required
@@ -487,16 +649,20 @@ def admin_list_appointments():
         else:
             contact = {
                 'contact_name': patient.name if patient else None,
-                'contact_phone': patient.phone if patient else None,
+                'contact_phone': appt.contact_phone or (patient.phone if patient else None),
+                'record_phone': (patient.phone if patient and _differs(appt.contact_phone, patient.phone)
+                                 else None),
                 'contact_relationship': None,
                 'guardian_accompanies': None,
             }
         result.append({
             'id': appt.id,
             'patient_name': patient.name if patient else 'Sin paciente',
+            'booked_name': appt.booked_name if patient and _differs(appt.booked_name, patient.name) else None,
             'patient_document': patient.document_id if patient else None,
             'service_name': appt.service.name if appt.service else 'Sin servicio',
             'patient_id': appt.patient_id,
+            'doctor_id': appt.doctor_id,
             'doctor_name': ((appt.doctor.doctor_profile.name if appt.doctor.doctor_profile
                              else appt.doctor.username) if appt.doctor else 'Sin médico'),
             'start_time': appt.start_time,
@@ -522,12 +688,23 @@ def admin_list_appointments():
 def admin_update_appointment(appt_id):
     from app.extensions import db
     from app.models import Appointment, AppointmentStatus
+    from app.services.booking import check_availability, clinic_now
 
     appt = db.get_or_404(Appointment, appt_id)
     data = request.get_json(silent=True) or {}
 
     new_status = data.get('status')
     if new_status and new_status in AppointmentStatus.ALL:
+        if (new_status in (AppointmentStatus.COMPLETED, AppointmentStatus.NO_SHOW)
+                and appt.start_time.date() > clinic_now().date()):
+            return jsonify({'error': 'La cita aún no ha ocurrido: no se puede marcar como '
+                                     'completada ni como no asistida'}), 400
+        # Al reactivar una cancelada, su hora pudo ocuparse con otra cita que se solapa
+        reactivating = appt.status == AppointmentStatus.CANCELLED and new_status != AppointmentStatus.CANCELLED
+        if reactivating and appt.doctor_id:
+            duration = appt.service.duration_minutes if appt.service else 30
+            if not check_availability(appt.doctor_id, appt.start_time, duration, exclude_id=appt.id):
+                return jsonify({'error': 'No se puede reactivar: el médico ya tiene otra cita a esa hora'}), 409
         appt.status = new_status
         try:
             db.session.commit()
@@ -538,3 +715,86 @@ def admin_update_appointment(appt_id):
         return jsonify({'data': {'id': appt.id, 'status': appt.status}})
 
     return jsonify({'error': f'Estado inválido. Opciones: {AppointmentStatus.ALL}'}), 400
+
+
+def _reschedule_target(appt, doctor_id):
+    """Comprueba que la cita se puede mover y con qué médico. Devuelve (doctor_id, error, status)."""
+    from app.services.retention import ACTIVE_APPOINTMENT_STATUSES
+
+    if appt.status not in ACTIVE_APPOINTMENT_STATUSES:
+        return None, 'Solo se pueden reprogramar citas pendientes o confirmadas', 409
+    if doctor_id is None:
+        doctor_id = appt.doctor_id
+    if doctor_id is None:
+        return None, 'Elige un médico', 400
+    if not isinstance(doctor_id, int) or not _get_doctor(doctor_id):
+        return None, 'Médico no encontrado', 404
+    return doctor_id, None, None
+
+
+@api_v1_bp.route('/admin/appointments/<int:appt_id>/slots')
+@admin_required
+def admin_reschedule_slots(appt_id):
+    """Horas a las que se puede mover la cita. Query: date y, para cambiar de médico, doctor_id."""
+    from app.extensions import db
+    from app.models import Appointment
+    from app.services.booking import closed_reason, get_available_slots
+
+    appt = db.get_or_404(Appointment, appt_id)
+    doctor_id, error, status = _reschedule_target(appt, request.args.get('doctor_id', type=int))
+    if error:
+        return jsonify({'error': error}), status
+    try:
+        day = datetime.strptime(request.args.get('date') or '', '%Y-%m-%d').date()
+    except ValueError:
+        return jsonify({'error': 'Formato de fecha inválido (AAAA-MM-DD)'}), 400
+
+    slots = get_available_slots(doctor_id, day, appt.service.duration_minutes, exclude_id=appt.id)
+    if doctor_id == appt.doctor_id and day == appt.start_time.date():
+        current = appt.start_time.strftime('%H:%M')
+        slots = [s for s in slots if s != current]  # su hora actual no es un cambio
+    closed = closed_reason(doctor_id, day)
+    return jsonify({'data': slots, 'closed': closed[0] if closed else None,
+                    'closed_detail': closed[1] if closed else None})
+
+
+@api_v1_bp.route('/admin/appointments/<int:appt_id>/reschedule', methods=['POST'])
+@admin_required
+def admin_reschedule_appointment(appt_id):
+    """Mueve la cita a otra hora libre. Body: {date, time, doctor_id?}.
+
+    Conserva el estado, el servicio y las autorizaciones. No aplica la antelación máxima
+    de la reserva en línea.
+    """
+    from app.extensions import db
+    from app.models import Appointment
+    from app.services.booking import get_available_slots
+
+    appt = db.get_or_404(Appointment, appt_id)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'Se esperaba un objeto JSON'}), 400
+    doctor_id, error, status = _reschedule_target(appt, data.get('doctor_id'))
+    if error:
+        return jsonify({'error': error}), status
+    try:
+        start = datetime.strptime(f"{data.get('date')}T{data.get('time')}", '%Y-%m-%dT%H:%M')
+    except ValueError:
+        return jsonify({'error': 'Fecha u hora inválidas'}), 400
+    if doctor_id == appt.doctor_id and start == appt.start_time:
+        return jsonify({'error': 'La cita ya está a esa hora'}), 400
+    slots = get_available_slots(doctor_id, start.date(), appt.service.duration_minutes, exclude_id=appt.id)
+    if start.strftime('%H:%M') not in slots:
+        return jsonify({'error': 'Esa hora no está disponible'}), 409
+
+    previous = appt.start_time
+    appt.start_time, appt.doctor_id = start, doctor_id
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({'error': 'Esa hora no está disponible'}), 409
+    audit('appointment.reschedule', appointment_id=appt.id, doctor_id=doctor_id,
+          previous=previous.isoformat(), new=start.isoformat())
+    return jsonify({'data': {'id': appt.id, 'start_time': start.strftime('%Y-%m-%dT%H:%M:%S'),
+                             'doctor_id': doctor_id, 'status': appt.status}})

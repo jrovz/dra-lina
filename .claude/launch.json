@@ -1,0 +1,32 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "backend-e2e",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd Backend && FLASK_ENV=development PROXY_COUNT=1 DATABASE_URL=sqlite:///$PWD/instance/e2e.db exec .venv/bin/flask --app wsgi run --port 5001"
+      ],
+      "port": 5001
+    },
+    {
+      "name": "frontend-e2e",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd frontend && export INTERNAL_API_URL=http://localhost:5001 && npx next build >/tmp/claude-1000/s/662487156757/scratchpad/next-build.log 2>&1 && exec npx next start -p 3100"
+      ],
+      "port": 3100
+    },
+    {
+      "name": "frontend-dev-e2e",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd frontend && export INTERNAL_API_URL=http://localhost:5001 && exec npx next dev -p 3100"
+      ],
+      "port": 3100
+    }
+  ]
+}

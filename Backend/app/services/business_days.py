@@ -10,7 +10,13 @@ import holidays
 
 @lru_cache(maxsize=16)
 def _holidays(year):
-    return frozenset(holidays.Colombia(years=year))
+    return dict(holidays.Colombia(years=year))
+
+
+def holiday_name(day: date):
+    """Nombre del festivo nacional, o None si no lo es."""
+    name = _holidays(day.year).get(day)
+    return name.replace(' (observado)', '') if name else None
 
 
 def is_business_day(day: date) -> bool:

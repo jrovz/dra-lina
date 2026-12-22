@@ -14,7 +14,7 @@ export default function Footer() {
                 <div className="max-w-sm">
                     <p className="text-xl font-extrabold text-white">Dra. Lina</p>
                     <p className="mt-3 text-slate-300">
-                        Medicina familiar y ecografía clínica en Rovira, Tolima.
+                        Salud familiar y ecografía clínica en Rovira, Tolima.
                     </p>
                 </div>
 

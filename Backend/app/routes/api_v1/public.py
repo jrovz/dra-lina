@@ -73,7 +73,7 @@ def list_doctors():
 @api_v1_bp.route('/doctors/<int:doctor_id>/slots')
 def get_doctor_slots(doctor_id):
     from app.models import Service
-    from app.services.booking import get_available_slots
+    from app.services.booking import closed_reason, get_available_slots, last_bookable_date
 
     date_str = request.args.get('date')
     service_id = request.args.get('service_id', type=int)
@@ -90,8 +90,17 @@ def get_doctor_slots(doctor_id):
     if not service:
         return jsonify({'error': 'Servicio no encontrado'}), 404
 
-    slots = get_available_slots(doctor_id, date_obj, service.duration_minutes)
-    return jsonify({'data': slots})
+    max_date = last_bookable_date()
+    slots = (get_available_slots(doctor_id, date_obj, service.duration_minutes)
+             if date_obj <= max_date else [])
+    # El motivo de un bloqueo es interno; el nombre del festivo sí se puede mostrar
+    closed = closed_reason(doctor_id, date_obj)
+    return jsonify({
+        'data': slots,
+        'max_date': max_date.isoformat(),
+        'closed': closed[0] if closed else None,
+        'holiday': closed[1] if closed and closed[0] == 'festivo' else None,
+    })
 
 
 @api_v1_bp.route('/next-slot')
@@ -154,6 +163,13 @@ def _validate_patient_fields(data):
         return "Campo 'age' inválido"
     if not 0 <= age <= 120:
         return "Campo 'age' fuera de rango"
+    # El celular solo puede faltar en menores (lo comprueba create_appointment)
+    phone = (data.get('phone') or '').strip()
+    if phone and not privacy.PHONE_RE.match(phone):
+        return 'Escribe un número de celular válido'
+    email = (data.get('email') or '').strip()
+    if email and not privacy.EMAIL_RE.match(email):
+        return 'Revisa el correo electrónico o déjalo vacío'
     return None
 
 
@@ -161,7 +177,7 @@ def _validate_patient_fields(data):
 @limiter.limit('10/hour')
 def create_appointment():
     from app.models import Patient, Appointment, Service, LegalGuardian, ConsentRecord
-    from app.services.booking import check_availability, validate_booking
+    from app.services.booking import reached_booking_limit, validate_booking
 
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -211,25 +227,21 @@ def create_appointment():
     if booking_error:
         message, status = booking_error
         return jsonify({'error': message}), status
-    # validate_booking ya cubre el solape dentro de la jornada; esto cubre citas que
-    # empiezan antes de la jornada y terminan dentro de ella.
-    if not check_availability(doctor_id, start_time, service.duration_minutes):
-        return jsonify({'error': 'El horario seleccionado ya no está disponible'}), 409
 
     document_id = data['document_id'].strip()
+    booked_name = data['name'].strip()
+    phone = (data.get('phone') or '').strip() or None
+    email = (data.get('email') or '').strip() or None
     patient = Patient.query.filter_by(document_id=document_id).first()
+    if patient and reached_booking_limit(patient.id):
+        return jsonify({'error': 'No podemos agendar más citas en línea con este documento. '
+                                 'Comunícate con el consultorio.'}), 422
     if not patient:
-        patient = Patient(
-            name=data['name'].strip(),
-            document_id=document_id,
-            email=(data.get('email') or '').strip() or None,
-            phone=(data.get('phone') or '').strip() or None,
-            age=age
-        )
+        patient = Patient(name=booked_name, document_id=document_id, email=email, phone=phone, age=age)
         db.session.add(patient)
     # Un paciente existente NO se modifica desde el formulario público (OWASP-A01-002):
     # cualquiera que conozca el documento podría cambiar sus datos de contacto.
-    # Los cambios de datos los hace la administración.
+    # Lo que escribió queda en la cita, y los cambios de la ficha los hace la administración.
 
     appt = Appointment(
         patient=patient,
@@ -237,6 +249,9 @@ def create_appointment():
         doctor_id=doctor_id,
         start_time=start_time,
         is_minor=is_minor,
+        booked_name=booked_name,
+        contact_phone=phone,
+        contact_email=email,
     )
     db.session.add(appt)
 
@@ -270,7 +285,9 @@ def create_appointment():
     return jsonify({
         'data': appointment_schema.dump({
             'id': appt.id,
-            'patient_name': patient.name,
+            # Lo que escribió quien reserva, nunca el nombre de la ficha: si no, bastaría
+            # con conocer un documento para averiguar de quién es.
+            'patient_name': booked_name,
             'service_name': service.name,
             'start_time': appt.start_time,
             'status': appt.status,
