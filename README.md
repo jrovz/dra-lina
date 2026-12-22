@@ -4,7 +4,7 @@ Plataforma web para la Dra. Lina, desarrollada con una API en **Flask** y una we
 
 ## 🚀 Características Principales
 
-*   **Gestión de Citas**: Sistema de reservas para pacientes (lógica en `Backend/app/services/booking.py`).
+*   **Gestión de Citas**: Sistema de reservas para pacientes (lógica en `Backend/app/services/booking.py`). Cada médico puede tener varias franjas por día; los festivos nacionales se cierran solos (salvo para quien atienda en festivo), y desde el panel se bloquean fechas y se reprograman citas.
 *   **Gestión de Contenidos (Blog)**: Editor de blog con soporte de IA.
 *   **Agente de Investigación IA**: Utiliza **LangChain** y **LangGraph** para investigar temas médicos, generar estructuras y redactar borradores completos.
 *   **Generación de Imágenes**: Integración con DALL-E 3 y Google Imagen 3.

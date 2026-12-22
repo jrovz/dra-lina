@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchAdminDoctors, createDoctor, deleteDoctor, apiErrorMessage } from "@/lib/api";
+import ScheduleBlocks from "@/components/admin/ScheduleBlocks";
 import ScheduleEditor from "@/components/admin/ScheduleEditor";
 
 const EMPTY = { name: "", username: "", password: "", specialty: "", color: "#6366f1", bio: "" };
@@ -129,6 +130,8 @@ export default function DoctorsPage() {
                     })}
                 </ul>
             )}
+
+            {doctors.length > 0 && <ScheduleBlocks doctors={doctors} />}
         </div>
     );
 }

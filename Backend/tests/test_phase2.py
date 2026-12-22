@@ -22,7 +22,8 @@ def booking_setup(db_session):
     service = Service(name=f'Consulta {_uid()}', duration_minutes=30, price=50.0)
     db_session.add_all([doctor, service])
     db_session.flush()
-    db_session.add(DoctorProfile(user_id=doctor.id, name='Dra. Test', specialty='General'))
+    db_session.add(DoctorProfile(user_id=doctor.id, name='Dra. Test', specialty='General',
+                                 works_holidays=True))
     for day in range(7):
         db_session.add(WorkSchedule(doctor_id=doctor.id, day_of_week=day,
                                     start_time=time(8, 0), end_time=time(12, 0), is_active=True))
@@ -129,15 +130,16 @@ def test_schedule_get_and_update(client, db_session, booking_setup):
 
     res = client.get(f'/api/v1/admin/doctors/{doctor.id}/schedule', headers=headers)
     assert res.status_code == 200
-    assert len(res.get_json()['data']) == 7
+    assert len(res.get_json()['data']['days']) == 7
 
     res = client.put(f'/api/v1/admin/doctors/{doctor.id}/schedule', headers=headers, json={'days': [
-        {'day_of_week': 0, 'is_active': True, 'start_time': '13:00', 'end_time': '17:00'},
+        {'day_of_week': 0, 'is_active': True, 'ranges': [{'start_time': '13:00', 'end_time': '17:00'}]},
         {'day_of_week': 1, 'is_active': False},
     ]})
     assert res.status_code == 200
-    days = res.get_json()['data']
-    assert days[0] == {'day_of_week': 0, 'is_active': True, 'start_time': '13:00', 'end_time': '17:00'}
+    days = res.get_json()['data']['days']
+    assert days[0] == {'day_of_week': 0, 'is_active': True,
+                       'ranges': [{'start_time': '13:00', 'end_time': '17:00'}]}
     assert days[1]['is_active'] is False
 
 
@@ -147,9 +149,12 @@ def test_schedule_rejects_invalid_ranges(client, db_session, booking_setup):
     url = f'/api/v1/admin/doctors/{doctor.id}/schedule'
     bad = [
         {'days': 'no'},
-        {'days': [{'day_of_week': 9, 'is_active': True, 'start_time': '08:00', 'end_time': '09:00'}]},
-        {'days': [{'day_of_week': 0, 'is_active': True, 'start_time': '12:00', 'end_time': '08:00'}]},
-        {'days': [{'day_of_week': 0, 'is_active': True, 'start_time': '8am', 'end_time': '09:00'}]},
+        {'days': [{'day_of_week': 9, 'is_active': True, 'ranges': [{'start_time': '08:00', 'end_time': '09:00'}]}]},
+        {'days': [{'day_of_week': 0, 'is_active': True, 'ranges': [{'start_time': '12:00', 'end_time': '08:00'}]}]},
+        {'days': [{'day_of_week': 0, 'is_active': True, 'ranges': [{'start_time': '8am', 'end_time': '09:00'}]}]},
+        {'days': [{'day_of_week': 0, 'is_active': True, 'ranges': []}]},
+        {'days': [{'day_of_week': 0, 'is_active': True, 'ranges': [
+            {'start_time': '08:00', 'end_time': '12:00'}, {'start_time': '11:00', 'end_time': '14:00'}]}]},
     ]
     for body in bad:
         assert client.put(url, headers=headers, json=body).status_code == 400

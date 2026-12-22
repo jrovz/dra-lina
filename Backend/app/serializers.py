@@ -63,6 +63,7 @@ class AppointmentSchema(Schema):
     patient_name = fields.String()
     patient_id = fields.Integer()
     service_name = fields.String()
+    doctor_id = fields.Integer(allow_none=True)
     doctor_name = fields.String()
     start_time = fields.DateTime(format='%Y-%m-%dT%H:%M:%S')
     status = fields.String()

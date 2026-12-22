@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { apiErrorMessage, fetchAdminAppointments, updateAppointmentStatus } from "@/lib/api";
+import RescheduleForm from "@/components/admin/RescheduleForm";
+import type { Appointment } from "@/lib/types";
 import { APPOINTMENT_STATUSES, statusClass, statusLabel } from "@/lib/appointmentStatus";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -11,6 +13,8 @@ import { es } from "date-fns/locale";
 export default function AppointmentsPage() {
     const [page, setPage] = useState(1);
     const [filterStatus, setFilterStatus] = useState("");
+    const [moving, setMoving] = useState<Appointment | null>(null);
+    const [notice, setNotice] = useState("");
     const queryClient = useQueryClient();
 
     const { data, isLoading } = useQuery({
@@ -42,6 +46,12 @@ export default function AppointmentsPage() {
                 <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 font-medium text-red-800">
                     {apiErrorMessage(statusMut.error, "No se pudo cambiar el estado de la cita.")}
                 </p>
+            )}
+
+            <p role="status" className={notice ? "mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 font-medium text-emerald-900" : "sr-only"}>{notice}</p>
+            {moving && (
+                <RescheduleForm key={moving.id} appointment={moving} onClose={() => setMoving(null)}
+                    onDone={(message) => { setMoving(null); setNotice(message); }} />
             )}
 
             <div className="mt-6 bg-white rounded-2xl border border-slate-100 overflow-x-auto">
@@ -105,6 +115,11 @@ export default function AppointmentsPage() {
                                         className="min-h-10 text-sm border border-slate-300 rounded-lg bg-white px-2 focus:border-indigo-600">
                                         {APPOINTMENT_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                                     </select>
+                                    {(appt.status === "pendiente_confirmacion" || appt.status === "confirmada") && (
+                                        <button type="button" aria-label={`Reprogramar la cita de ${appt.patient_name}`}
+                                            onClick={() => { setNotice(""); setMoving(appt); }}
+                                            className="mt-1 block w-full min-h-10 text-sm font-bold text-indigo-700 hover:underline">Reprogramar</button>
+                                    )}
                                 </td>
                             </tr>
                         ))}

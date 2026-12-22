@@ -435,6 +435,8 @@ export default function BookingWizard() {
                                         <p className="mt-3 text-slate-700">
                                             {maxDate && date > maxDate
                                                 ? `Solo se puede reservar en línea hasta el ${formatLongDate(maxDate)}.`
+                                                : slotsRes?.closed === "festivo" ? `Ese día es festivo (${slotsRes.holiday}) y no hay atención. Prueba con otra fecha.`
+                                                : slotsRes?.closed === "bloqueo" ? "Ese día no hay atención. Prueba con otra fecha."
                                                 : "No hay horas libres ese día. Prueba con otra fecha."}
                                         </p>
                                     )}

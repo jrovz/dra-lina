@@ -103,7 +103,7 @@ def test_booking_horizon(client, app, booking_setup):
     last = last_bookable_date()
     beyond = (last + timedelta(days=1)).isoformat()
     slots = client.get(f'/api/v1/doctors/{doctor.id}/slots?date={beyond}&service_id={service.id}').get_json()
-    assert slots == {'data': [], 'max_date': last.isoformat()}
+    assert slots == {'data': [], 'max_date': last.isoformat(), 'closed': None, 'holiday': None}
     assert client.post(URL, json=_payload(doctor, service, date=beyond)).status_code == 400
     assert client.post(URL, json=_payload(doctor, service, date=last.isoformat())).status_code == 201
 

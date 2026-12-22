@@ -1,7 +1,7 @@
 """
 Servicios de lógica de reservas.
 """
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from flask import current_app
@@ -12,60 +12,77 @@ def clinic_now():
     return datetime.now(ZoneInfo(current_app.config['CLINIC_TIMEZONE'])).replace(tzinfo=None)
 
 
-def get_available_slots(doctor_id, date_obj, duration_minutes, now=None):
-    """
-    Genera una lista de horarios de inicio disponibles (formato HH:MM)
-    para un doctor y fecha específicos. Omite las horas que ya pasaron.
-    """
-    from app.models import Appointment, AppointmentStatus, WorkSchedule
+def closed_reason(doctor_id, day):
+    """Por qué el médico no atiende ese día: ('bloqueo' | 'festivo', detalle), o None si atiende."""
+    from app.extensions import db
+    from app.models import DoctorProfile, ScheduleBlock
+    from app.services.business_days import holiday_name
 
-    day_of_week = date_obj.weekday()
-
-    schedule = WorkSchedule.query.filter_by(
-        doctor_id=doctor_id,
-        day_of_week=day_of_week,
-        is_active=True
+    block = ScheduleBlock.query.filter(
+        db.or_(ScheduleBlock.doctor_id == doctor_id, ScheduleBlock.doctor_id.is_(None)),
+        ScheduleBlock.start_date <= day,
+        ScheduleBlock.end_date >= day,
     ).first()
+    if block:
+        return 'bloqueo', block.reason
+    holiday = holiday_name(day)
+    if holiday:
+        profile = DoctorProfile.query.filter_by(user_id=doctor_id).first()
+        if not (profile and profile.works_holidays):
+            return 'festivo', holiday
+    return None
 
-    if not schedule:
-        return []
 
-    start_work = datetime.combine(date_obj, schedule.start_time)
-    end_work = datetime.combine(date_obj, schedule.end_time)
+def _busy_intervals(doctor_id, start, end, exclude_id=None):
+    """Intervalos ocupados por citas no canceladas que se cruzan con [start, end)."""
+    from app.models import Appointment, AppointmentStatus
 
     appointments = Appointment.query.filter(
         Appointment.doctor_id == doctor_id,
         Appointment.status != AppointmentStatus.CANCELLED,
-        Appointment.start_time >= start_work,
-        Appointment.start_time < end_work
+        Appointment.start_time < end,
+        Appointment.start_time >= start - timedelta(hours=24),  # ninguna cita dura más de un día
     ).all()
+    intervals = []
+    for appt in appointments:
+        if appt.id == exclude_id:
+            continue
+        duration = appt.service.duration_minutes if appt.service else 30
+        appt_end = appt.start_time + timedelta(minutes=duration)
+        if appt_end > start:
+            intervals.append((appt.start_time, appt_end))
+    return intervals
+
+
+def get_available_slots(doctor_id, date_obj, duration_minutes, now=None, exclude_id=None):
+    """
+    Horas de inicio libres (HH:MM) de un médico en una fecha, en todas sus franjas del día.
+    Omite las horas que ya pasaron, los festivos y las fechas bloqueadas.
+    `exclude_id`: cita que se está moviendo y no cuenta como ocupada.
+    """
+    from app.models import WorkSchedule
+
+    ranges = WorkSchedule.query.filter_by(
+        doctor_id=doctor_id, day_of_week=date_obj.weekday(), is_active=True,
+    ).order_by(WorkSchedule.start_time).all()
+    if not ranges or closed_reason(doctor_id, date_obj):
+        return []
 
     now = now or clinic_now()
-    available_slots = []
-    current_time = start_work
-    delta_15min = timedelta(minutes=15)
-    service_duration = timedelta(minutes=duration_minutes)
-
-    while current_time + service_duration <= end_work:
-        proposed_start = current_time
-        proposed_end = current_time + service_duration
-
-        is_free = True
-
-        for appt in appointments:
-            existing_duration = appt.service.duration_minutes if appt.service else 30
-            appt_end = appt.start_time + timedelta(minutes=existing_duration)
-
-            if (proposed_start < appt_end) and (proposed_end > appt.start_time):
-                is_free = False
-                break
-
-        if is_free and proposed_start > now:
-            available_slots.append(proposed_start.strftime('%H:%M'))
-
-        current_time += delta_15min
-
-    return available_slots
+    day_start = datetime.combine(date_obj, time.min)
+    busy = _busy_intervals(doctor_id, day_start, day_start + timedelta(days=1), exclude_id)
+    duration = timedelta(minutes=duration_minutes)
+    slots = []
+    for work_range in ranges:
+        # La cita debe caber entera en la franja: no invade la pausa
+        start = datetime.combine(date_obj, work_range.start_time)
+        end_work = datetime.combine(date_obj, work_range.end_time)
+        while start + duration <= end_work:
+            end = start + duration
+            if start > now and not any(start < b_end and end > b_start for b_start, b_end in busy):
+                slots.append(start.strftime('%H:%M'))
+            start += timedelta(minutes=15)
+    return slots
 
 
 def last_bookable_date(now=None):
@@ -92,28 +109,8 @@ def check_availability(doctor_id, start_time, duration_minutes, exclude_id=None)
     Verifica que el médico no tenga otra cita (no cancelada) que se solape.
     `exclude_id`: cita que se está modificando y no cuenta contra sí misma.
     """
-    from app.models import Appointment, AppointmentStatus
-
     end_time = start_time + timedelta(minutes=duration_minutes)
-    window_start = start_time - timedelta(hours=24)  # ninguna cita dura más de un día
-
-    overlapping = Appointment.query.filter(
-        Appointment.doctor_id == doctor_id,
-        Appointment.status != AppointmentStatus.CANCELLED,
-        Appointment.start_time < end_time,
-        Appointment.start_time >= window_start,
-    ).all()
-
-    for appt in overlapping:
-        if appt.id == exclude_id:
-            continue
-        existing_duration = appt.service.duration_minutes if appt.service else 30
-        appt_end = appt.start_time + timedelta(minutes=existing_duration)
-
-        if start_time < appt_end and end_time > appt.start_time:
-            return False
-
-    return True
+    return not _busy_intervals(doctor_id, start_time, end_time, exclude_id)
 
 
 def validate_booking(doctor_id, service, start_time, now=None):

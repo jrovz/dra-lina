@@ -103,7 +103,7 @@ export class ApiError extends Error {
 import type {
     PaginatedResponse, ApiResponse, BlogPostListItem, BlogPost, BlogPostInput,
     Doctor, Service, LoginResponse, DashboardStats, Appointment, TaskStatus,
-    NextSlot, DaySchedule, ConsentInfo, GuardianInput,
+    NextSlot, DoctorSchedule, ScheduleBlock, ClosedReason, ConsentInfo, GuardianInput,
     PatientSummary, PatientFile, PatientData, GuardianData,
     DataRequestOptions, DataRequestInput, DataRequestReceipt, DataRequestItem,
     PrivacyPolicy
@@ -129,7 +129,7 @@ export async function fetchNextSlot() {
 
 export async function fetchDoctorSlots(doctorId: number, date: string, serviceId: number) {
     const params = new URLSearchParams({ date, service_id: String(serviceId) });
-    return request<ApiResponse<string[]> & { max_date: string }>(`/api/v1/doctors/${doctorId}/slots?${params}`);
+    return request<ApiResponse<string[]> & { max_date: string; closed: ClosedReason; holiday: string | null }>(`/api/v1/doctors/${doctorId}/slots?${params}`);
 }
 
 export async function fetchServices() {
@@ -313,6 +313,18 @@ export async function updateAppointmentStatus(id: number, status: string) {
     });
 }
 
+/** Horas a las que se puede mover una cita (no cuenta la propia cita como ocupada). */
+export async function fetchRescheduleSlots(id: number, date: string, doctorId: number) {
+    const params = new URLSearchParams({ date, doctor_id: String(doctorId) });
+    return request<ApiResponse<string[]> & { closed: ClosedReason; closed_detail: string | null }>(
+        `/api/v1/admin/appointments/${id}/slots?${params}`);
+}
+
+export async function rescheduleAppointment(id: number, data: { date: string; time: string; doctor_id: number }) {
+    return request<ApiResponse<{ id: number; start_time: string; doctor_id: number; status: string }>>(
+        `/api/v1/admin/appointments/${id}/reschedule`, { method: 'POST', body: JSON.stringify(data) });
+}
+
 export async function fetchAdminServices() {
     return request<ApiResponse<Service[]>>('/api/v1/admin/services');
 }
@@ -372,13 +384,27 @@ export async function fetchTaskStatus(taskId: string) {
 // --- Horarios de médicos (admin) ---
 
 export async function fetchDoctorSchedule(doctorId: number) {
-    return request<ApiResponse<DaySchedule[]>>(`/api/v1/admin/doctors/${doctorId}/schedule`);
+    return request<ApiResponse<DoctorSchedule>>(`/api/v1/admin/doctors/${doctorId}/schedule`);
 }
 
-export async function updateDoctorSchedule(doctorId: number, days: DaySchedule[]) {
-    return request<ApiResponse<DaySchedule[]>>(`/api/v1/admin/doctors/${doctorId}/schedule`, {
-        method: 'PUT', body: JSON.stringify({ days }),
+export async function updateDoctorSchedule(doctorId: number, schedule: DoctorSchedule) {
+    return request<ApiResponse<DoctorSchedule>>(`/api/v1/admin/doctors/${doctorId}/schedule`, {
+        method: 'PUT', body: JSON.stringify(schedule),
     });
+}
+
+export async function fetchScheduleBlocks() {
+    return request<ApiResponse<ScheduleBlock[]>>('/api/v1/admin/schedule-blocks');
+}
+
+export async function createScheduleBlock(data: { doctor_id: number | null; start_date: string; end_date: string; reason?: string }) {
+    return request<ApiResponse<ScheduleBlock>>('/api/v1/admin/schedule-blocks', {
+        method: 'POST', body: JSON.stringify(data),
+    });
+}
+
+export async function deleteScheduleBlock(id: number) {
+    return request<{ message: string }>(`/api/v1/admin/schedule-blocks/${id}`, { method: 'DELETE' });
 }
 
 /** Mensaje legible de un error de la API (el backend responde {"error": "..."}). */

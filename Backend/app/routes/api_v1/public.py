@@ -73,7 +73,7 @@ def list_doctors():
 @api_v1_bp.route('/doctors/<int:doctor_id>/slots')
 def get_doctor_slots(doctor_id):
     from app.models import Service
-    from app.services.booking import get_available_slots, last_bookable_date
+    from app.services.booking import closed_reason, get_available_slots, last_bookable_date
 
     date_str = request.args.get('date')
     service_id = request.args.get('service_id', type=int)
@@ -93,7 +93,14 @@ def get_doctor_slots(doctor_id):
     max_date = last_bookable_date()
     slots = (get_available_slots(doctor_id, date_obj, service.duration_minutes)
              if date_obj <= max_date else [])
-    return jsonify({'data': slots, 'max_date': max_date.isoformat()})
+    # El motivo de un bloqueo es interno; el nombre del festivo sí se puede mostrar
+    closed = closed_reason(doctor_id, date_obj)
+    return jsonify({
+        'data': slots,
+        'max_date': max_date.isoformat(),
+        'closed': closed[0] if closed else None,
+        'holiday': closed[1] if closed and closed[0] == 'festivo' else None,
+    })
 
 
 @api_v1_bp.route('/next-slot')
@@ -170,7 +177,7 @@ def _validate_patient_fields(data):
 @limiter.limit('10/hour')
 def create_appointment():
     from app.models import Patient, Appointment, Service, LegalGuardian, ConsentRecord
-    from app.services.booking import check_availability, reached_booking_limit, validate_booking
+    from app.services.booking import reached_booking_limit, validate_booking
 
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -220,10 +227,6 @@ def create_appointment():
     if booking_error:
         message, status = booking_error
         return jsonify({'error': message}), status
-    # validate_booking ya cubre el solape dentro de la jornada; esto cubre citas que
-    # empiezan antes de la jornada y terminan dentro de ella.
-    if not check_availability(doctor_id, start_time, service.duration_minutes):
-        return jsonify({'error': 'El horario seleccionado ya no está disponible'}), 409
 
     document_id = data['document_id'].strip()
     booked_name = data['name'].strip()
