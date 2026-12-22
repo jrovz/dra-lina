@@ -60,6 +60,11 @@ class Appointment(db.Model):
     # cita (no en el paciente) porque el paciente cumple años.
     is_minor = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     guardian = db.relationship('LegalGuardian', backref='appointment', uselist=False)
+    # Lo que escribió quien reservó. La reserva pública no modifica la ficha de un paciente
+    # existente (OWASP-A01-002): el panel compara estos datos con los de la ficha.
+    booked_name = db.Column(db.String(100), nullable=True)
+    contact_phone = db.Column(db.String(20), nullable=True)
+    contact_email = db.Column(db.String(120), nullable=True)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
     __table_args__ = (

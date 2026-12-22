@@ -1,0 +1,91 @@
+# Prueba y despliega en el VPS cada vez que se actualiza master.
+#
+# 1. test: pruebas del backend y compilación del frontend.
+# 2. deploy: solo si test pasa. Entra al VPS por SSH con una llave que solo
+#    puede ejecutar deploy/deploy.sh, y le pasa el commit probado.
+#
+# Secretos (Settings → Environments → production):
+#   VPS_HOST         IP o nombre del VPS
+#   VPS_SSH_KEY      llave privada de despliegue (la pública va en el VPS)
+#   VPS_KNOWN_HOSTS  huella del servidor (salida de ssh-keyscan)
+# Variable opcional: VPS_PORT (por defecto 22).
+# Configuración en el VPS: docs/guia-servidor.md, sección 6.10.
+
+name: Desplegar
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch: # botón "Run workflow" para desplegar a mano
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Pruebas
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13" # la del VPS
+          cache: pip
+          cache-dependency-path: |
+            Backend/requirements.txt
+            Backend/requirements-dev.txt
+
+      - name: Pruebas del backend
+        working-directory: Backend
+        run: |
+          pip install -r requirements.txt -r requirements-dev.txt
+          python -m pytest -q
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Compilación del frontend
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+  deploy:
+    name: Desplegar en el VPS
+    needs: test
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    environment: production
+    # Un despliegue a la vez; uno nuevo espera a que termine el anterior
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    timeout-minutes: 20
+    steps:
+      - name: Preparar SSH
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Desplegar ${{ github.sha }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ vars.VPS_PORT || '22' }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "$VPS_PORT" \
+            -o StrictHostKeyChecking=yes -o BatchMode=yes \
+            -o ServerAliveInterval=30 \
+            "dra-lina@$VPS_HOST" "$GITHUB_SHA"
+
+      - name: Borrar la llave
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

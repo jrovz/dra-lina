@@ -290,10 +290,21 @@ def admin_update_doctor(doctor_id):
 def admin_delete_doctor(doctor_id):
     from app.extensions import db
     from app.models import User, DoctorProfile, WorkSchedule, Appointment
+    from app.services.booking import clinic_now
+    from app.services.retention import ACTIVE_APPOINTMENT_STATUSES
 
     user = db.get_or_404(User, doctor_id)
     if user.role != 'doctor':
         return jsonify({'error': 'No es un médico'}), 400
+
+    upcoming = Appointment.query.filter(
+        Appointment.doctor_id == doctor_id,
+        Appointment.status.in_(ACTIVE_APPOINTMENT_STATUSES),
+        Appointment.start_time > clinic_now(),
+    ).count()
+    if upcoming:
+        return jsonify({'error': f'No se puede eliminar: tiene citas futuras activas ({upcoming}). '
+                                 'Avisa a los pacientes y cancélalas primero.'}), 409
 
     Appointment.query.filter_by(doctor_id=doctor_id).update({'doctor_id': None})
     WorkSchedule.query.filter_by(doctor_id=doctor_id).delete()
@@ -392,6 +403,21 @@ def admin_update_schedule(doctor_id):
 
 # --- Services CRUD ---
 
+def _validate_service(data):
+    """Valida los campos presentes. Una duración inválida rompe el cálculo de horas libres."""
+    if 'name' in data and (not isinstance(data['name'], str) or not 0 < len(data['name'].strip()) <= 100):
+        return 'Nombre inválido (máximo 100 caracteres)'
+    if 'duration_minutes' in data:
+        duration = data['duration_minutes']
+        if not isinstance(duration, int) or isinstance(duration, bool) or not 5 <= duration <= 480:
+            return 'La duración debe ser un número entero entre 5 y 480 minutos'
+    if 'price' in data:
+        price = data['price']
+        if not isinstance(price, (int, float)) or isinstance(price, bool) or not 0 <= price < 1e9:
+            return 'El precio debe ser un número igual o mayor que 0'
+    return None
+
+
 @api_v1_bp.route('/admin/services')
 @admin_required
 def admin_list_services():
@@ -408,6 +434,9 @@ def admin_create_service():
     data = request.get_json(silent=True) or {}
     if not data.get('name') or data.get('price') is None:
         return jsonify({'error': 'name y price requeridos'}), 400
+    error = _validate_service(data)
+    if error:
+        return jsonify({'error': error}), 400
 
     service = Service(
         name=data['name'],
@@ -429,6 +458,10 @@ def admin_update_service(service_id):
     service = db.get_or_404(Service, service_id)
     data = request.get_json(silent=True) or {}
 
+    error = _validate_service(data)
+    if error:
+        return jsonify({'error': error}), 400
+
     for field in ['name', 'duration_minutes', 'price']:
         if field in data:
             setattr(service, field, data[field])
@@ -442,9 +475,11 @@ def admin_update_service(service_id):
 @admin_required
 def admin_delete_service(service_id):
     from app.extensions import db
-    from app.models import Service
+    from app.models import Appointment, Service
 
     service = db.get_or_404(Service, service_id)
+    if Appointment.query.filter_by(service_id=service_id).first():
+        return jsonify({'error': 'No se puede eliminar: hay citas registradas con este servicio'}), 409
     db.session.delete(service)
     db.session.commit()
     audit('service.delete', service_id=service_id)
@@ -452,6 +487,13 @@ def admin_delete_service(service_id):
 
 
 # --- Appointments Management ---
+
+def _differs(booked, recorded):
+    """Lo escrito al reservar no coincide con la ficha (ignora mayúsculas, espacios y signos)."""
+    def normalize(value):
+        return ''.join(ch for ch in (value or '').casefold() if ch.isalnum())
+    return bool(booked) and normalize(booked) != normalize(recorded)
+
 
 @api_v1_bp.route('/admin/appointments')
 @admin_required
@@ -487,13 +529,16 @@ def admin_list_appointments():
         else:
             contact = {
                 'contact_name': patient.name if patient else None,
-                'contact_phone': patient.phone if patient else None,
+                'contact_phone': appt.contact_phone or (patient.phone if patient else None),
+                'record_phone': (patient.phone if patient and _differs(appt.contact_phone, patient.phone)
+                                 else None),
                 'contact_relationship': None,
                 'guardian_accompanies': None,
             }
         result.append({
             'id': appt.id,
             'patient_name': patient.name if patient else 'Sin paciente',
+            'booked_name': appt.booked_name if patient and _differs(appt.booked_name, patient.name) else None,
             'patient_document': patient.document_id if patient else None,
             'service_name': appt.service.name if appt.service else 'Sin servicio',
             'patient_id': appt.patient_id,
@@ -522,12 +567,23 @@ def admin_list_appointments():
 def admin_update_appointment(appt_id):
     from app.extensions import db
     from app.models import Appointment, AppointmentStatus
+    from app.services.booking import check_availability, clinic_now
 
     appt = db.get_or_404(Appointment, appt_id)
     data = request.get_json(silent=True) or {}
 
     new_status = data.get('status')
     if new_status and new_status in AppointmentStatus.ALL:
+        if (new_status in (AppointmentStatus.COMPLETED, AppointmentStatus.NO_SHOW)
+                and appt.start_time.date() > clinic_now().date()):
+            return jsonify({'error': 'La cita aún no ha ocurrido: no se puede marcar como '
+                                     'completada ni como no asistida'}), 400
+        # Al reactivar una cancelada, su hora pudo ocuparse con otra cita que se solapa
+        reactivating = appt.status == AppointmentStatus.CANCELLED and new_status != AppointmentStatus.CANCELLED
+        if reactivating and appt.doctor_id:
+            duration = appt.service.duration_minutes if appt.service else 30
+            if not check_availability(appt.doctor_id, appt.start_time, duration, exclude_id=appt.id):
+                return jsonify({'error': 'No se puede reactivar: el médico ya tiene otra cita a esa hora'}), 409
         appt.status = new_status
         try:
             db.session.commit()

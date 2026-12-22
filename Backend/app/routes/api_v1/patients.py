@@ -79,6 +79,9 @@ def _patient_file(p):
             'doctor_name': _doctor_name(a.doctor),
             'status': a.status,
             'is_minor': a.is_minor,
+            'booked_name': a.booked_name,
+            'contact_phone': a.contact_phone,
+            'contact_email': a.contact_email,
             'guardian': _guardian_dict(a.guardian) if a.guardian else None,
             'created_at': _iso_utc(a.created_at),
         } for a in appointments],
@@ -129,8 +132,12 @@ def admin_list_patients():
                           .join(LegalGuardian, LegalGuardian.appointment_id == Appointment.id)
                           .filter(or_(LegalGuardian.full_name.ilike(like),
                                       LegalGuardian.document_number.ilike(like))))
+        # Y por el celular o el nombre escritos al reservar, que pueden diferir de la ficha
+        booking_match = db.session.query(Appointment.patient_id).filter(
+            or_(Appointment.contact_phone.ilike(like), Appointment.booked_name.ilike(like)))
         query = query.filter(or_(Patient.name.ilike(like), Patient.document_id.ilike(like),
-                                 Patient.phone.ilike(like), Patient.id.in_(guardian_match)))
+                                 Patient.phone.ilike(like), Patient.id.in_(guardian_match),
+                                 Patient.id.in_(booking_match)))
     pagination = query.order_by(Patient.id.desc()).paginate(page=page, per_page=per_page, error_out=False)
 
     ids = [p.id for p in pagination.items]

@@ -32,6 +32,7 @@ def anonymize_patient(patient, now=None):
         if appt.status in ACTIVE_APPOINTMENT_STATUSES and appt.start_time >= clinic_today:
             appt.status = 'cancelada'
             cancelled += 1
+        appt.booked_name = appt.contact_phone = appt.contact_email = None
         if appt.guardian:
             g = appt.guardian
             g.full_name = ANON_GUARDIAN_NAME

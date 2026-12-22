@@ -129,7 +129,7 @@ export async function fetchNextSlot() {
 
 export async function fetchDoctorSlots(doctorId: number, date: string, serviceId: number) {
     const params = new URLSearchParams({ date, service_id: String(serviceId) });
-    return request<ApiResponse<string[]>>(`/api/v1/doctors/${doctorId}/slots?${params}`);
+    return request<ApiResponse<string[]> & { max_date: string }>(`/api/v1/doctors/${doctorId}/slots?${params}`);
 }
 
 export async function fetchServices() {

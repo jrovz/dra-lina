@@ -73,6 +73,9 @@ class AppointmentSchema(Schema):
     contact_phone = fields.String(allow_none=True)
     contact_relationship = fields.String(allow_none=True)
     guardian_accompanies = fields.Boolean(allow_none=True)
+    # Solo cuando lo escrito al reservar no coincide con la ficha del paciente
+    booked_name = fields.String(allow_none=True)
+    record_phone = fields.String(allow_none=True)
     created_at = fields.DateTime(format='%Y-%m-%dT%H:%M:%S')
 
 

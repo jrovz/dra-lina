@@ -30,3 +30,6 @@ build/
 # Logs locales
 error_log.txt
 *.log
+
+# Estado de los despliegues en el VPS (deploy/deploy.sh)
+/.deploy-state/

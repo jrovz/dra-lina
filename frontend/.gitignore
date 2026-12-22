@@ -20,6 +20,9 @@
 
 # next.js
 /.next/
+# compilaciones alternas del despliegue (deploy/deploy.sh)
+/.next-a/
+/.next-b/
 /out/
 
 # production

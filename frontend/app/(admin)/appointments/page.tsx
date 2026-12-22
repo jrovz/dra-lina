@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { fetchAdminAppointments, updateAppointmentStatus } from "@/lib/api";
+import { apiErrorMessage, fetchAdminAppointments, updateAppointmentStatus } from "@/lib/api";
 import { APPOINTMENT_STATUSES, statusClass, statusLabel } from "@/lib/appointmentStatus";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -38,6 +38,12 @@ export default function AppointmentsPage() {
                 </select>
             </div>
 
+            {statusMut.isError && (
+                <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 font-medium text-red-800">
+                    {apiErrorMessage(statusMut.error, "No se pudo cambiar el estado de la cita.")}
+                </p>
+            )}
+
             <div className="mt-6 bg-white rounded-2xl border border-slate-100 overflow-x-auto">
                 <table className="w-full min-w-[960px]">
                     <caption className="sr-only">Citas registradas</caption>
@@ -68,6 +74,7 @@ export default function AppointmentsPage() {
                                             </span>
                                         )}
                                     </span>
+                                    {appt.booked_name && <span className="block text-amber-800">Reservó como: {appt.booked_name}</span>}
                                     {appt.patient_document && <span className="block text-slate-600">Doc. {appt.patient_document}</span>}
                                 </td>
                                 <td className="px-5 py-3 text-sm text-slate-700">
@@ -80,6 +87,7 @@ export default function AppointmentsPage() {
                                     {appt.contact_phone
                                         ? <a href={`tel:${appt.contact_phone}`} className="font-medium text-indigo-700 underline-offset-2 hover:underline">{appt.contact_phone}</a>
                                         : <span className="text-slate-600">Sin celular</span>}
+                                    {appt.record_phone && <span className="block text-amber-800">En la ficha: {appt.record_phone}</span>}
                                 </td>
                                 <td className="px-5 py-3 text-sm text-slate-700">{appt.service_name}</td>
                                 <td className="px-5 py-3 text-sm text-slate-700">{appt.doctor_name}</td>

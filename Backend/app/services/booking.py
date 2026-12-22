@@ -68,9 +68,29 @@ def get_available_slots(doctor_id, date_obj, duration_minutes, now=None):
     return available_slots
 
 
-def check_availability(doctor_id, start_time, duration_minutes):
+def last_bookable_date(now=None):
+    """Último día que se puede reservar en línea."""
+    now = now or clinic_now()
+    return now.date() + timedelta(days=current_app.config['BOOKING_MAX_DAYS_AHEAD'])
+
+
+def reached_booking_limit(patient_id, now=None):
+    """El paciente ya tiene el máximo de citas futuras activas que admite la reserva en línea."""
+    from app.models import Appointment
+    from app.services.retention import ACTIVE_APPOINTMENT_STATUSES
+
+    active = Appointment.query.filter(
+        Appointment.patient_id == patient_id,
+        Appointment.status.in_(ACTIVE_APPOINTMENT_STATUSES),
+        Appointment.start_time > (now or clinic_now()),
+    ).count()
+    return active >= current_app.config['BOOKING_MAX_ACTIVE_PER_PATIENT']
+
+
+def check_availability(doctor_id, start_time, duration_minutes, exclude_id=None):
     """
     Verifica que el médico no tenga otra cita (no cancelada) que se solape.
+    `exclude_id`: cita que se está modificando y no cuenta contra sí misma.
     """
     from app.models import Appointment, AppointmentStatus
 
@@ -85,6 +105,8 @@ def check_availability(doctor_id, start_time, duration_minutes):
     ).all()
 
     for appt in overlapping:
+        if appt.id == exclude_id:
+            continue
         existing_duration = appt.service.duration_minutes if appt.service else 30
         appt_end = appt.start_time + timedelta(minutes=existing_duration)
 
@@ -107,6 +129,9 @@ def validate_booking(doctor_id, service, start_time, now=None):
         return 'Médico no encontrado', 404
     if start_time <= now:
         return 'La cita debe ser en una fecha y hora futuras', 400
+    last_day = last_bookable_date(now)
+    if start_time.date() > last_day:
+        return f'Solo se puede reservar en línea hasta el {last_day:%d/%m/%Y}', 400
     slots = get_available_slots(doctor_id, start_time.date(), service.duration_minutes, now=now)
     if start_time.strftime('%H:%M') not in slots:
         return 'El horario seleccionado no está disponible', 409

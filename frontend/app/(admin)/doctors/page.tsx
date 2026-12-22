@@ -84,6 +84,12 @@ export default function DoctorsPage() {
                 </form>
             )}
 
+            {deleteMut.isError && (
+                <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 font-medium text-red-800">
+                    {apiErrorMessage(deleteMut.error, "No se pudo eliminar el médico.")}
+                </p>
+            )}
+
             {isLoading ? (
                 <p className="mt-6 text-slate-600">Cargando médicos…</p>
             ) : doctors.length === 0 ? (
@@ -108,7 +114,7 @@ export default function DoctorsPage() {
                                         {open ? "Cerrar horario" : "Editar horario"}
                                     </button>
                                     <button type="button" aria-label={`Eliminar a ${doc.name}`}
-                                        onClick={() => { if (confirm(`¿Eliminar a ${doc.name}? Sus citas futuras quedarán sin médico.`)) deleteMut.mutate(doc.id); }}
+                                        onClick={() => { if (confirm(`¿Eliminar a ${doc.name}? Sus citas pasadas se conservan sin médico.`)) deleteMut.mutate(doc.id); }}
                                         className="inline-flex min-h-11 items-center px-3 font-bold text-red-700 hover:text-red-800">
                                         Eliminar
                                     </button>

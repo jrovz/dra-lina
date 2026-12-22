@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { fetchAdminServices, createService, deleteService } from "@/lib/api";
+import { apiErrorMessage, fetchAdminServices, createService, deleteService } from "@/lib/api";
 
 export default function ServicesPage() {
     const [showForm, setShowForm] = useState(false);
@@ -42,12 +42,12 @@ export default function ServicesPage() {
                     </div>
                     <div className="w-32">
                         <label htmlFor="svc-precio" className="block text-sm font-bold text-slate-700 mb-1">Precio (COP)</label>
-                        <input id="svc-precio" type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required
+                        <input id="svc-precio" type="number" min={0} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required
                             className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:border-indigo-600 outline-none" />
                     </div>
                     <div className="w-32">
                         <label htmlFor="svc-duracion" className="block text-sm font-bold text-slate-700 mb-1">Duración (minutos)</label>
-                        <input id="svc-duracion" type="number" value={form.duration_minutes} onChange={(e) => setForm({ ...form, duration_minutes: e.target.value })}
+                        <input id="svc-duracion" type="number" required min={5} max={480} value={form.duration_minutes} onChange={(e) => setForm({ ...form, duration_minutes: e.target.value })}
                             className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:border-indigo-600 outline-none" />
                     </div>
                     <button type="submit" disabled={createMut.isPending}
@@ -55,6 +55,18 @@ export default function ServicesPage() {
                         {createMut.isPending ? "Creando..." : "Crear"}
                     </button>
                 </form>
+            )}
+
+            {createMut.isError && (
+                <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 font-medium text-red-800">
+                    {apiErrorMessage(createMut.error, "No se pudo crear el servicio.")}
+                </p>
+            )}
+
+            {deleteMut.isError && (
+                <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 font-medium text-red-800">
+                    {apiErrorMessage(deleteMut.error, "No se pudo eliminar el servicio.")}
+                </p>
             )}
 
             <div className="mt-6 bg-white rounded-2xl border border-slate-100 overflow-x-auto">

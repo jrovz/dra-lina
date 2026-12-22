@@ -66,6 +66,9 @@ export interface Appointment {
     contact_phone?: string | null;
     contact_relationship?: string | null;
     guardian_accompanies?: boolean | null;
+    /** Solo si lo escrito al reservar no coincide con la ficha del paciente */
+    booked_name?: string | null;
+    record_phone?: string | null;
     created_at: string;
 }
 
@@ -197,6 +200,10 @@ export interface PatientFile {
         doctor_name: string | null;
         status: string;
         is_minor: boolean;
+        /** Lo que escribió quien reservó (vacío en citas anteriores a este registro) */
+        booked_name: string | null;
+        contact_phone: string | null;
+        contact_email: string | null;
         guardian: GuardianData | null;
         created_at: string | null;
     }[];

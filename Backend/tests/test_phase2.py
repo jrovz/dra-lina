@@ -62,7 +62,7 @@ def test_booking_does_not_overwrite_existing_patient(client, db_session, booking
     db_session.commit()
 
     res = client.post('/api/v1/appointments', json=_payload(
-        doctor, service, document_id=doc_id, name='Atacante', phone='999', email='evil@x.co'))
+        doctor, service, document_id=doc_id, name='Atacante', phone='3009999999', email='evil@x.co'))
     assert res.status_code == 201
 
     patient = Patient.query.filter_by(document_id=doc_id).first()
