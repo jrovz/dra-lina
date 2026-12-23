@@ -6,7 +6,7 @@ import {
 
 test.describe("Reserva de citas", () => {
     test("un adulto reserva paso a paso y la hora deja de estar libre", async ({ page, request }) => {
-        const service = await serviceByName(request, "Consulta de medicina familiar");
+        const service = await serviceByName(request, "Consulta de medicina general");
         const slot = await nextSlot(request, service.id);
         const patient = adultPatient();
 
