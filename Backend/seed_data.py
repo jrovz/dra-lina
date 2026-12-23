@@ -18,17 +18,17 @@ from datetime import datetime, time, timedelta
 from werkzeug.security import generate_password_hash
 
 SERVICES = [
-    {'name': 'Consulta de medicina familiar', 'duration_minutes': 30, 'price': 80000},
-    {'name': 'Control prenatal', 'duration_minutes': 45, 'price': 95000},
+    {'name': 'Consulta de medicina general', 'duration_minutes': 30, 'price': 80000},
+    {'name': 'Ecografía clínica', 'duration_minutes': 45, 'price': 95000},
     {'name': 'Control de crecimiento y desarrollo', 'duration_minutes': 30, 'price': 75000},
     {'name': 'Teleconsulta', 'duration_minutes': 20, 'price': 60000},
 ]
 
 DOCTORS = [
     {
-        'username': 'dra.lina', 'name': 'Dra. Lina', 'specialty': 'Medicina familiar',
+        'username': 'dra.lina', 'name': 'Dra. Lina', 'specialty': 'Salud Familiar y Ecografía Clínica',
         'color': '#0f766e',
-        'bio': 'Atención integral para toda la familia, desde el embarazo hasta la vejez.',
+        'bio': 'Médico general, especialista en Salud Familiar y máster en Ecografía Clínica.',
         # día (0=lunes) -> (inicio, fin)
         'schedule': {0: ('08:00', '12:00'), 1: ('08:00', '12:00'), 2: ('14:00', '18:00'),
                      3: ('08:00', '12:00'), 4: ('08:00', '12:00')},

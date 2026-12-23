@@ -13,9 +13,9 @@ const TRAYECTORIA = [
     { when: "Rovira", text: "Con mi esposo y nuestros hijos nos radicamos en Rovira, Tolima. Trabajé como médico general en el Hospital de Rovira." },
     { when: "2005", text: "Especialización en Gerencia de Servicios de Salud, Universidad Cooperativa de Colombia, sede Ibagué." },
     { when: "2009", text: "Especialización en Salud Familiar, Fundación Universitaria del Área Andina (Bogotá). Allí aprendí a usar la ecografía como herramienta de la atención primaria." },
-    { when: "12 años", text: "Encargada de la atención de las gestantes del Hospital San Vicente de Rovira: control prenatal y ecografías." },
+    { when: "12 años", text: "Médico del Hospital San Vicente de Rovira, donde realicé ecografías como parte de mi trabajo." },
     { when: "2024–2025", text: "Médico de un equipo básico de salud y luego coordinadora de los equipos básicos del municipio, sin dejar mi práctica particular." },
-    { when: "Hoy", text: "Atiendo consulta médica y estudios de ecografía clínica en mi consultorio de Rovira, y curso un Grand Máster en Ecografía Clínica." },
+    { when: "Hoy", text: "Atiendo consulta médica y estudios de ecografía clínica en mi consultorio de Rovira, como máster en Ecografía Clínica." },
 ];
 
 export default async function HomePage() {
@@ -37,11 +37,12 @@ export default async function HomePage() {
                 <div className="mx-auto max-w-6xl px-5 sm:px-6 grid items-center gap-12 lg:grid-cols-[1.1fr_0.9fr]">
                     <AnimatedSection delay={0.05}>
                         <h1 className="text-[2.5rem] leading-[1.08] sm:text-6xl font-extrabold tracking-tight text-slate-900 text-balance">
-                            Salud familiar y ecografía en Rovira
+                            Medicina general, salud familiar y ecografía en Rovira
                         </h1>
                         <p className="mt-6 max-w-xl text-lg text-slate-600">
-                            Soy la Dra. Lina María Valencia Arias. Atiendo a familias de Rovira y el Tolima,
-                            desde el control prenatal hasta la consulta de adultos, con la ecografía como apoyo.
+                            Soy la Dra. Lina María Valencia Arias, médico general, especialista en Salud Familiar
+                            y máster en Ecografía Clínica. Atiendo a familias de Rovira y el Tolima, con la
+                            ecografía como apoyo en la consulta.
                         </p>
                         <AnimatedSection delay={0.25} className="mt-8 max-w-xl">
                             <NextSlotCard />
@@ -56,8 +57,8 @@ export default async function HomePage() {
                                 <dd className="text-lg font-bold text-slate-900">Más de 25 años</dd>
                             </div>
                             <div>
-                                <dt className="text-sm text-slate-600">Control prenatal</dt>
-                                <dd className="text-lg font-bold text-slate-900">12 años</dd>
+                                <dt className="text-sm text-slate-600">Ecografía clínica</dt>
+                                <dd className="text-lg font-bold text-slate-900">Máster</dd>
                             </div>
                         </dl>
                     </AnimatedSection>
