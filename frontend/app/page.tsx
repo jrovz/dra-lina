@@ -18,6 +18,9 @@ const TRAYECTORIA = [
     { when: "Hoy", text: "Atiendo consulta médica y estudios de ecografía clínica en mi consultorio de Rovira, como máster en Ecografía Clínica." },
 ];
 
+// Se pide a la API en cada visita: estática, los médicos y servicios quedarían fijos con los que había al compilar
+export const dynamic = "force-dynamic";
+
 export default async function HomePage() {
     let doctors: Doctor[] = [];
     let services: Service[] = [];
@@ -27,7 +30,7 @@ export default async function HomePage() {
         doctors = docRes.data;
         services = svcRes.data;
     } catch {
-        /* API no disponible durante el build: se muestra sin datos */
+        /* API no disponible: se muestra sin datos */
     }
 
     return (

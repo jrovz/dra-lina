@@ -211,6 +211,26 @@ def admin_list_doctors():
     return jsonify({'data': result})
 
 
+# Longitudes máximas según las columnas de User y DoctorProfile
+_DOCTOR_FIELDS = {'name': ('El nombre', 100), 'specialty': ('La especialidad', 100), 'username': ('El usuario', 80)}
+
+
+def _clean_doctor_data(data):
+    """Recorta y valida los campos de texto enviados. Devuelve el error, o None."""
+    for field, (label, limit) in _DOCTOR_FIELDS.items():
+        if field not in data:
+            continue
+        value = data[field].strip() if isinstance(data[field], str) else ''
+        if not value:
+            return f'{label} no puede ir en blanco'
+        if len(value) > limit:
+            return f'{label} admite máximo {limit} caracteres'
+        data[field] = value
+    if any(data.get(field) is not None and not isinstance(data[field], str) for field in ('password', 'bio', 'color')):
+        return 'Datos inválidos'
+    return None
+
+
 @api_v1_bp.route('/admin/doctors', methods=['POST'])
 @admin_required
 def admin_create_doctor():
@@ -222,6 +242,9 @@ def admin_create_doctor():
     for field in required:
         if not data.get(field):
             return jsonify({'error': f"'{field}' requerido"}), 400
+    error = _clean_doctor_data(data)
+    if error:
+        return jsonify({'error': error}), 400
 
     if User.query.filter_by(username=data['username']).first():
         return jsonify({'error': 'El usuario ya existe'}), 409
@@ -266,6 +289,12 @@ def admin_update_doctor(doctor_id):
     profile = DoctorProfile.query.filter_by(user_id=doctor_id).first()
     data = request.get_json(silent=True) or {}
 
+    error = _clean_doctor_data(data)
+    if error:
+        return jsonify({'error': error}), 400
+    if data.get('username') and User.query.filter(User.username == data['username'], User.id != doctor_id).first():
+        return jsonify({'error': 'El usuario ya existe'}), 409
+
     if data.get('username'):
         user.username = data['username']
     if data.get('password'):
@@ -281,7 +310,9 @@ def admin_update_doctor(doctor_id):
         'id': user.id,
         'username': user.username,
         'name': profile.name if profile else '',
-        'specialty': profile.specialty if profile else ''
+        'specialty': profile.specialty if profile else '',
+        'bio': profile.bio if profile else '',
+        'color': profile.color if profile else ''
     })})
 
 

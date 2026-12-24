@@ -8,6 +8,9 @@ export const metadata = {
     description: "Conoce al equipo médico del consultorio de la Dra. Lina en Rovira, Tolima.",
 };
 
+// Se pide a la API en cada visita: estática, la lista quedaría fija con los médicos que había al compilar
+export const dynamic = "force-dynamic";
+
 export default async function DoctoresPage() {
     let doctors: Doctor[] = [];
 
