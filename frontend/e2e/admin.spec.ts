@@ -47,6 +47,23 @@ test.describe("Panel de administración", () => {
         await expect(row).toBeVisible();
         await expect(row.getByRole("combobox", { name: `Estado de la cita de ${patient.name}` })).toHaveValue("pendiente_confirmacion");
 
+        // Editar un médico se refleja en la web sin volver a compilar
+        await page.getByRole("navigation", { name: "Secciones del panel" }).getByRole("link", { name: "Médicos y horarios" }).click();
+        const card = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Dr. Andrés Ejemplo" }) });
+        for (const bio of ["Presentación editada E2E", "Control de niño sano, vacunación y consulta pediátrica general."]) {
+            await card.getByRole("button", { name: "Editar datos" }).click();
+            await expect(card.getByLabel("Nombre")).toHaveValue("Dr. Andrés Ejemplo");
+            await card.getByLabel("Presentación").fill(bio);
+            await card.getByRole("button", { name: "Guardar cambios" }).click();
+            await expect(card.getByRole("button", { name: "Editar datos" })).toBeVisible();
+            const web = await page.context().newPage();
+            for (const path of ["/doctores", "/"]) {
+                await web.goto(path);
+                await expect(web.getByText(bio)).toBeVisible();
+            }
+            await web.close();
+        }
+
         await page.getByRole("button", { name: "Cerrar sesión" }).click();
         await expect(page).toHaveURL(/\/login$/);
 

@@ -49,7 +49,7 @@ export default defineConfig({
             timeout: 60_000,
         },
         {
-            // El build prerenderiza la portada con datos de la API: espera al backend
+            // Espera al backend para que la web arranque con la API disponible
             command:
                 `until curl -sf http://localhost:${API_PORT}/api/v1/services >/dev/null; do sleep 1; done; ` +
                 `npx next build && npx next start -p ${WEB_PORT}`,

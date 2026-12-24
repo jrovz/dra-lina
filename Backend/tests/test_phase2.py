@@ -160,6 +160,37 @@ def test_schedule_rejects_invalid_ranges(client, db_session, booking_setup):
         assert client.put(url, headers=headers, json=body).status_code == 400
 
 
+def test_update_doctor(client, db_session, booking_setup):
+    from app.models import User
+    doctor, _ = booking_setup
+    headers = _admin_headers(client, db_session)
+    url = f'/api/v1/admin/doctors/{doctor.id}'
+    old_hash = doctor.password_hash
+    username = f'dra_{_uid()}'
+
+    res = client.put(url, headers=headers, json={
+        'name': '  Dra. Editada ', 'username': username, 'specialty': 'Pediatría', 'bio': 'Nueva presentación'})
+    assert res.status_code == 200
+    public = next(d for d in client.get('/api/v1/doctors').get_json()['data'] if d['id'] == doctor.id)
+    assert (public['name'], public['specialty'], public['bio']) == ('Dra. Editada', 'Pediatría', 'Nueva presentación')
+    # Sin contraseña en la petición se conserva la anterior
+    user = db_session.get(User, doctor.id)
+    assert user.username == username
+    assert user.password_hash == old_hash
+
+
+def test_update_doctor_rejects_invalid_data(client, db_session, booking_setup):
+    from app.models import User
+    doctor, _ = booking_setup
+    headers = _admin_headers(client, db_session)
+    url = f'/api/v1/admin/doctors/{doctor.id}'
+    for body in ({'name': '  '}, {'specialty': ''}, {'username': None}, {'name': 'x' * 101}, {'password': 123}):
+        assert client.put(url, headers=headers, json=body).status_code == 400
+    taken = User.query.filter_by(role='admin').first().username
+    assert client.put(url, headers=headers, json={'username': taken}).status_code == 409
+    assert client.put(url, json={'name': 'Otro'}).status_code == 401
+
+
 def test_schedule_requires_admin(client, booking_setup):
     doctor, _ = booking_setup
     assert client.get(f'/api/v1/admin/doctors/{doctor.id}/schedule').status_code == 401

@@ -248,6 +248,13 @@ export async function createDoctor(data: { name: string; username: string; passw
     });
 }
 
+/** Sin `password`, el médico conserva la que tenía. */
+export async function updateDoctor(id: number, data: { name: string; username: string; password?: string; specialty: string; bio: string }) {
+    return request<ApiResponse<Doctor>>(`/api/v1/admin/doctors/${id}`, {
+        method: 'PUT', body: JSON.stringify(data),
+    });
+}
+
 export async function deleteDoctor(id: number) {
     return request<{ message: string }>(`/api/v1/admin/doctors/${id}`, { method: 'DELETE' });
 }
