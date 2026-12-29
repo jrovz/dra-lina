@@ -120,6 +120,9 @@ class ConsentRecord(db.Model):
     ip_hash = db.Column(db.String(64), nullable=True)
     user_agent = db.Column(db.String(200), nullable=True)
     text_hash = db.Column(db.String(64), nullable=False)
+    # Cómo se obtuvo (privacy.CONSENT_CHANNELS) y, si no fue en la web, qué usuario del panel la registró
+    channel = db.Column(db.String(20), nullable=False, default='web', server_default='web')
+    recorded_by_id = db.Column(db.Integer, nullable=True)
     granted_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
     revoked_at = db.Column(db.DateTime, nullable=True)
 

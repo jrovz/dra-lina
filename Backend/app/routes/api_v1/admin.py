@@ -9,7 +9,7 @@ from flask_jwt_extended import get_jwt_identity
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash
 from . import api_v1_bp
-from app.privacy import RELATIONSHIP_LABELS
+from app.privacy import RELATIONSHIP_LABELS, STAFF_CONSENT_CHANNELS
 from app.security import admin_required, audit, sanitize_html
 from app.serializers import (
     post_schema, post_list_schema,
@@ -722,6 +722,77 @@ def admin_list_appointments():
             'pages': pagination.pages
         }
     })
+
+
+@api_v1_bp.route('/admin/doctors/<int:doctor_id>/slots')
+@admin_required
+def admin_doctor_slots(doctor_id):
+    """Horas libres para una cita nueva, sin la antelación máxima de la web. Query: date y service_id."""
+    from app.extensions import db
+    from app.models import Service
+    from app.services.booking import closed_reason, get_available_slots
+
+    if not _get_doctor(doctor_id):
+        return jsonify({'error': 'Médico no encontrado'}), 404
+    service = db.session.get(Service, request.args.get('service_id', 0, type=int))
+    if not service:
+        return jsonify({'error': 'Servicio no encontrado'}), 404
+    try:
+        day = datetime.strptime(request.args.get('date') or '', '%Y-%m-%d').date()
+    except ValueError:
+        return jsonify({'error': 'Formato de fecha inválido (AAAA-MM-DD)'}), 400
+    closed = closed_reason(doctor_id, day)
+    return jsonify({'data': get_available_slots(doctor_id, day, service.duration_minutes),
+                    'closed': closed[0] if closed else None,
+                    'closed_detail': closed[1] if closed else None})
+
+
+@api_v1_bp.route('/admin/appointments', methods=['POST'])
+@admin_required
+def admin_create_appointment():
+    """Registra una cita pedida por teléfono o en el consultorio, o una que ya estaba en SICME.
+
+    Mismo cuerpo que la reserva pública, sin sus límites de cantidad ni de antelación, más:
+    - consent.channel: 'telefono' o 'presencial'. Queda anotado quién registró la autorización.
+    - from_sicme: true si ya existía allá. Se guarda sin autorización (aquí nadie la otorgó) y se
+      admite fuera del horario de la web: si se rechazara, esa hora seguiría saliendo libre.
+    """
+    from app.models import AppointmentStatus
+    from app.services.booking import check_availability, clinic_now, get_available_slots
+    from app.services.new_appointment import parse_booking, save_booking
+
+    data = request.get_json(silent=True)
+    from_sicme = isinstance(data, dict) and data.get('from_sicme') is True
+    booking, error = parse_booking(data, from_sicme=from_sicme)
+    if error:
+        return jsonify({'error': error[0]}), error[1]
+    if not from_sicme and data['consent'].get('channel') not in STAFF_CONSENT_CHANNELS:
+        return jsonify({'error': 'Indica si la autorización se dio por teléfono o en el consultorio'}), 400
+    if not _get_doctor(booking.doctor_id):
+        return jsonify({'error': 'Médico no encontrado'}), 404
+    start, duration = booking.start_time, booking.service.duration_minutes
+    if start <= clinic_now():
+        return jsonify({'error': 'La cita debe ser en una fecha y hora futuras'}), 400
+    if from_sicme:
+        if not check_availability(booking.doctor_id, start, duration):
+            return jsonify({'error': 'El médico ya tiene en la web otra cita que se cruza con esa hora. '
+                                     'Revisa si es la misma.'}), 409
+        extra = {'sicme_start_time': start, 'sicme_doctor_id': booking.doctor_id}
+        consent = None
+    else:
+        if start.strftime('%H:%M') not in get_available_slots(booking.doctor_id, start.date(), duration):
+            return jsonify({'error': 'Esa hora no está disponible'}), 409
+        extra = {}
+        # Sin IP ni navegador: serían los del consultorio, no los de quien autorizó
+        consent = {'channel': data['consent']['channel'], 'recorded_by_id': int(get_jwt_identity())}
+
+    # Ya se acordó con el paciente: no queda pendiente de confirmar
+    appt = save_booking(booking, consent=consent, status=AppointmentStatus.CONFIRMED, **extra)
+    if appt is None:
+        return jsonify({'error': 'Esa hora no está disponible'}), 409
+    audit('appointment.create', appointment_id=appt.id, from_sicme=from_sicme)
+    return jsonify({'data': {'id': appt.id, 'status': appt.status,
+                             'start_time': appt.start_time.strftime('%Y-%m-%dT%H:%M:%S')}}), 201
 
 
 @api_v1_bp.route('/admin/appointments/<int:appt_id>', methods=['PUT'])

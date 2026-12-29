@@ -1,16 +1,12 @@
 import { test, expect } from "@playwright/test";
-import { ADMIN, adultPatient, bookViaApi, nextSlot } from "./helpers";
+import { adultPatient, bookViaApi, loginAsAdmin, nextSlot } from "./helpers";
 
 test("una cita de la web se copia, se marca como pasada a SICME y vuelve a avisar si se cancela", async ({ page, request, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     const patient = adultPatient("Paciente E2E Sicme");
     expect((await bookViaApi(request, await nextSlot(request), patient)).status()).toBe(201);
 
-    await page.goto("/login");
-    await page.getByLabel("Usuario").fill(ADMIN.user);
-    await page.getByLabel("Contraseña").fill(ADMIN.password);
-    await page.getByRole("button", { name: "Iniciar sesión" }).click();
-    await expect(page).toHaveURL(/\/dashboard$/);
+    await loginAsAdmin(page);
     await page.getByRole("navigation", { name: "Secciones del panel" }).getByRole("link", { name: "Citas" }).click();
     await page.getByRole("checkbox", { name: /pendientes de pasar a SICME/ }).check();
 

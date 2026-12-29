@@ -102,3 +102,23 @@ export async function acceptRequiredConsents(page: Page) {
     await page.getByRole("checkbox", { name: /tratamiento de mis datos personales/ }).check();
     await page.getByRole("checkbox", { name: /tratamiento de datos de salud/ }).check();
 }
+
+/**
+ * Entra al panel. El login admite 5 intentos por minuto: solo la primera vez usa el formulario
+ * y las siguientes reutilizan esa sesión (el login en sí se prueba en admin.spec.ts).
+ */
+export async function loginAsAdmin(page: Page) {
+    await page.goto("/login");
+    const saved = process.env.E2E_ADMIN_SESSION;
+    if (saved) {
+        await page.evaluate((session) => Object.assign(localStorage, JSON.parse(session)), saved);
+        await page.goto("/dashboard");
+    } else {
+        await page.getByLabel("Usuario").fill(ADMIN.user);
+        await page.getByLabel("Contraseña").fill(ADMIN.password);
+        await page.getByRole("button", { name: "Iniciar sesión" }).click();
+    }
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.getByRole("heading", { name: "Resumen" })).toBeVisible();
+    process.env.E2E_ADMIN_SESSION = await page.evaluate(() => JSON.stringify({ ...localStorage }));
+}

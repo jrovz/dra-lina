@@ -50,6 +50,14 @@ RELATIONSHIP_LABELS = {
     'otro_representante': 'Otro representante legal',
 }
 
+# Cómo se obtuvo la autorización. Las de teléfono y presenciales las registra el consultorio.
+CONSENT_CHANNELS = {
+    'web': 'En la web',
+    'telefono': 'Por teléfono',
+    'presencial': 'En el consultorio',
+}
+STAFF_CONSENT_CHANNELS = ('telefono', 'presencial')
+
 # --- Solicitudes de los titulares (Ley 1581 arts. 14 y 15) ---
 # kind: 'consulta' (10 días hábiles, prórroga de 5) o 'reclamo' (15, prórroga de 8)
 REQUEST_TYPES = {
