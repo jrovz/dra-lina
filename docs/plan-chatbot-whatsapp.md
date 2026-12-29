@@ -1,6 +1,6 @@
 # Plan: chatbot de WhatsApp propio
 
-Estado: **fase 0 programada; fases 1 a 3 sin empezar** (2026-12-29).
+Estado: **fases 0 y 1 programadas; la 1 está apagada y sin probar con Meta ni con la IA real. Fases 2 y 3 sin empezar** (2026-12-29).
 
 ## Decisiones tomadas
 
@@ -34,11 +34,20 @@ Pendiente:
 
 ## Fase 1: bot informativo
 
+Estado: **programada en la rama `feat/bot-whatsapp`** (2026-12-29), apagada con `WHATSAPP_ENABLED`. Instalación y variables: [`deploy/README.md`](../deploy/README.md), sección 7.
+
+Pendiente para abrirla al público:
+
+1. ⚖️ La Dra. Lina aprueba los textos y las palabras de urgencia (`Backend/app/services/whatsapp/texts.py`).
+2. Las ~40 conversaciones con la IA real.
+3. La prueba con el número de prueba de Meta.
+4. Las [tareas del consultorio](#tareas-del-consultorio) y la carga inicial de citas de la fase 0.
+
 ### Recorrido de un mensaje
 
 1. Meta llama a `POST /api/v1/whatsapp/webhook`.
 2. El backend comprueba la firma `X-Hub-Signature-256` con el secreto de la app. Si no coincide, 403.
-3. Descarta repetidos por id de mensaje (Meta reintenta hasta 36 horas), encola y responde 200.
+3. Descarta repetidos por id de mensaje (la guía de Meta dice que reintenta durante 7 días), encola y responde 200.
 4. El proceso en segundo plano carga la conversación, llama a Claude y envía la respuesta.
 
 `GET` en la misma ruta atiende la verificación inicial de Meta.
@@ -48,9 +57,12 @@ Pendiente:
 | Archivo | Contenido |
 |---|---|
 | `app/routes/api_v1/whatsapp.py` | Webhook: verificación, firma, repetidos y cola. **Exento del límite general de 200 peticiones por hora**, que bloquearía a Meta |
-| `app/services/whatsapp/client.py` | Único punto que llama a la API de Meta (texto, botones, plantillas) |
-| `app/services/whatsapp/bot.py` | Instrucciones, herramientas y ciclo de respuesta |
-| `app/services/whatsapp/conversation.py` | Historial en Redis, con borrado a las 24 horas |
+| `app/services/whatsapp/inbox.py` | Firma, lectura del aviso de Meta y paso a la cola |
+| `app/services/whatsapp/client.py` | Único punto que llama a la API de Meta (texto y botón con enlace) |
+| `app/services/whatsapp/bot.py` | Instrucciones y ciclo de respuesta |
+| `app/services/whatsapp/tools.py` | Herramientas de Claude |
+| `app/services/whatsapp/texts.py` | Textos fijos y palabras de urgencia, para aprobar |
+| `app/services/whatsapp/conversation.py` | Historial (24 horas desde el último mensaje), repetidos y límites diarios, en Redis |
 | `app/tasks.py` | Tarea `whatsapp.reply`, sin guardar resultado |
 | `app/services/ai/models.py` y `client.py` | Modelo del bot aparte (`AI_BOT_MODEL`), sin ofrecerlo en el editor del blog |
 
@@ -60,6 +72,7 @@ Pendiente:
 - `buscar_cupos(servicio, medico, desde)`: usa `get_available_slots`; devuelve pocos cupos.
 - `enlace_reserva(servicio, medico, fecha, hora)`: el **servidor** arma la dirección; Claude nunca la escribe.
 - `pasar_a_persona(motivo)`: envía el contacto del consultorio.
+- `avisar_urgencia()`: segunda red. Si Claude ve una urgencia que la lista no detectó, el sistema envía el mismo texto fijo.
 
 ### Protecciones
 
@@ -68,12 +81,13 @@ Pendiente:
 - **Audios, fotos y documentos:** no se descargan; responde que solo lee texto.
 - **Fallo de la IA:** respuesta fija con el contacto. Haiku 5.5 no tiene modelo de respaldo en la API, así que un rechazo también termina aquí.
 - **Gasto:** máximo de mensajes por número al día, máximo diario total y respuestas cortas.
+- **Teléfono oculto:** quien usa nombre de usuario en WhatsApp puede no mostrar su número. El bot lo identifica y le responde con el id que da Meta. La fase 3 debe contar con esto, porque planea ligar los botones a un teléfono.
 - **Registros:** solo ids y estados; nunca el texto ni el teléfono completo.
 
 ### Servidor
 
 - Servicio nuevo `dra-lina-worker` (Celery, un solo proceso para conservar el orden). Hoy Celery está en el código, pero no corre en el servidor.
-- `deploy/deploy.sh` debe reiniciarlo. La regla de `/etc/sudoers.d/dra-lina-deploy` admite solo el comando exacto actual, así que **hay que cambiarla a mano antes de desplegar**.
+- `deploy/deploy.sh` debe reiniciarlo. Lo hace solo si el servicio está instalado, y entonces exige su permiso en `/etc/sudoers.d/dra-lina-deploy`: **se añade a mano al instalar el servicio**, no antes de desplegar.
 - Variables nuevas: `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_API_VERSION`, `WHATSAPP_HANDOFF_CONTACT`, `PUBLIC_SITE_URL`, `AI_BOT_MODEL`, `WHATSAPP_ENABLED` (apaga el bot sin desplegar).
 
 ### Pruebas

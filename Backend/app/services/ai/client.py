@@ -20,7 +20,7 @@ from contextlib import contextmanager
 import anthropic
 
 from .errors import AIUnavailable
-from .models import resolve_model
+from .models import bot_model, resolve_model
 
 logger = logging.getLogger(__name__)
 
@@ -69,9 +69,10 @@ def get_client():
     return _client
 
 
-def _request(method: str, *, model, messages, system, effort, max_tokens, tools, output_format):
+def _request(method: str, *, model, messages, system, effort, max_tokens, tools, output_format, api=None):
+    api = api or _messages_api
     params = {
-        'model': resolve_model(model),
+        'model': model,
         'max_tokens': max_tokens,
         'messages': list(messages),
         'output_config': {'effort': effort},
@@ -88,7 +89,7 @@ def _request(method: str, *, model, messages, system, effort, max_tokens, tools,
     container_id = None
     content = []
     try:
-        response = getattr(_messages_api(), method)(**params)
+        response = getattr(api(), method)(**params)
         content.extend(response.content)
         for _ in range(MAX_RESUMES):
             if response.stop_reason != 'pause_turn':
@@ -99,7 +100,7 @@ def _request(method: str, *, model, messages, system, effort, max_tokens, tools,
             container_id = getattr(container, 'id', None) or container_id
             if container_id:
                 params['container'] = container_id
-            response = getattr(_messages_api(), method)(**params)
+            response = getattr(api(), method)(**params)
             content.extend(response.content)
     except anthropic.APIError:
         logger.exception('Fallo de la API de Claude (modelo %s)', params['model'])
@@ -122,13 +123,26 @@ def _request(method: str, *, model, messages, system, effort, max_tokens, tools,
 
 def create(messages, *, model=None, system=None, effort='medium', max_tokens=MAX_TOKENS, tools=None):
     """Llamada normal. Devuelve la respuesta completa (ya sin pausas ni rechazos)."""
-    return _request('create', model=model, messages=messages, system=system, effort=effort,
+    return _request('create', model=resolve_model(model), messages=messages, system=system, effort=effort,
                     max_tokens=max_tokens, tools=tools, output_format=None)
+
+
+def create_bot(messages, *, system, tools, timeout, max_tokens=4000, effort='medium'):
+    """Llamada del bot de WhatsApp: modelo propio y espera corta, porque hay alguien esperando.
+
+    Haiku no tiene modelo de respaldo en la API: un rechazo termina en AIUnavailable.
+    Devuelve también las peticiones de herramientas (`stop_reason == 'tool_use'`).
+    """
+    def api():
+        return get_client().with_options(timeout=timeout, max_retries=1).beta.messages
+
+    return _request('create', model=bot_model(), messages=messages, system=system, effort=effort,
+                    max_tokens=max_tokens, tools=tools, output_format=None, api=api)
 
 
 def parse(messages, output_format, *, model=None, system=None, effort='medium', max_tokens=MAX_TOKENS):
     """Salida estructurada: devuelve la instancia validada de `output_format` (un modelo Pydantic)."""
-    response = _request('parse', model=model, messages=messages, system=system, effort=effort,
+    response = _request('parse', model=resolve_model(model), messages=messages, system=system, effort=effort,
                         max_tokens=max_tokens, tools=None, output_format=output_format)
     parsed = getattr(response, 'parsed_output', None)
     if parsed is None:

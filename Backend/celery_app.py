@@ -12,6 +12,7 @@ def make_celery(app=None):
 
     celery = Celery(app.import_name)
     celery.config_from_object({
+        'include': ['app.tasks'],  # sin esto, el worker arranca sin ninguna tarea
         'broker_url': app.config.get('CELERY_BROKER_URL', 'redis://localhost:6379/0'),
         'result_backend': app.config.get('CELERY_RESULT_BACKEND', 'redis://localhost:6379/0'),
         'task_serializer': 'json',

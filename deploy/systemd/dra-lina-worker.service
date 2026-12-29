@@ -1,0 +1,23 @@
+# Proceso en segundo plano que responde los mensajes de WhatsApp.
+# Un solo proceso (--concurrency 1) para contestar en el orden en que llegan.
+# Instalación: deploy/README.md, sección 7.
+[Unit]
+Description=dra-lina: bot de WhatsApp (Celery)
+After=network-online.target postgresql.service redis-server.service
+
+[Service]
+User=dra-lina
+Group=dra-lina
+WorkingDirectory=/srv/dra-lina/Backend
+EnvironmentFile=/etc/dra-lina/backend.env
+ExecStart=/srv/dra-lina/Backend/.venv/bin/celery -A celery_app.celery worker --queues whatsapp --concurrency 1 --loglevel INFO
+Restart=always
+RestartSec=5
+# Al reiniciar, termina la respuesta en curso antes de cerrarse
+KillMode=mixed
+TimeoutStopSec=120
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

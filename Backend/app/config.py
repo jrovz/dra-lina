@@ -70,6 +70,22 @@ class Config:
     # del entorno en app/services/ai/ (models.py y search.py), para que valgan igual en
     # Celery. Valores por defecto y uso: deploy/README.md, sección 6.
 
+    # Bot de WhatsApp (docs/plan-chatbot-whatsapp.md; variables en deploy/README.md, sección 7).
+    # Apagado salvo que WHATSAPP_ENABLED sea 1. El modelo (AI_BOT_MODEL) se lee en services/ai/models.py.
+    WHATSAPP_ENABLED = os.getenv('WHATSAPP_ENABLED', '').strip().lower() in ('1', 'true', 'si', 'sí')
+    WHATSAPP_TOKEN = os.getenv('WHATSAPP_TOKEN', '')
+    WHATSAPP_PHONE_NUMBER_ID = os.getenv('WHATSAPP_PHONE_NUMBER_ID', '')
+    WHATSAPP_APP_SECRET = os.getenv('WHATSAPP_APP_SECRET', '')
+    WHATSAPP_VERIFY_TOKEN = os.getenv('WHATSAPP_VERIFY_TOKEN', '')
+    WHATSAPP_API_VERSION = os.getenv('WHATSAPP_API_VERSION', 'v27.0')
+    # A quién pasa el bot, tal como lo leerá el paciente: "300 000 0000, lunes a viernes de 8 a 5"
+    WHATSAPP_HANDOFF_CONTACT = os.getenv('WHATSAPP_HANDOFF_CONTACT', '')
+    # Mensajes respondidos al día por persona y en total (tope de gasto)
+    WHATSAPP_DAILY_PER_USER = int(os.getenv('WHATSAPP_DAILY_PER_USER', '30'))
+    WHATSAPP_DAILY_TOTAL = int(os.getenv('WHATSAPP_DAILY_TOTAL', '500'))
+    # Dirección pública de la web (https://...), para los enlaces que envía el bot
+    PUBLIC_SITE_URL = os.getenv('PUBLIC_SITE_URL', '')
+
     # Generated images (local disk)
     GENERATED_IMAGES_DIR = os.getenv('GENERATED_IMAGES_DIR', 'static/generated_images')
 
@@ -103,6 +119,7 @@ class TestingConfig(Config):
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=5)
     RATELIMIT_ENABLED = False
     PRIVACY_POLICY_VERSION = 'test-v1'
+    WHATSAPP_ENABLED = False
 
 
 config = {
