@@ -1,31 +1,71 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { apiErrorMessage, fetchAdminAppointments, updateAppointmentStatus } from "@/lib/api";
+import { useSearchParams } from "next/navigation";
+import { apiErrorMessage, fetchAdminAppointments, markSicme, updateAppointmentStatus } from "@/lib/api";
 import RescheduleForm from "@/components/admin/RescheduleForm";
+import SicmeForm, { SICME_LABELS } from "@/components/admin/SicmeForm";
 import type { Appointment } from "@/lib/types";
 import { APPOINTMENT_STATUSES, statusClass, statusLabel } from "@/lib/appointmentStatus";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 
+type OpenForm = { kind: "sicme" | "mover"; appt: Appointment };
+
+const formKey = ({ kind, appt }: OpenForm) => `${kind}-${appt.id}`;
+
 export default function AppointmentsPage() {
+    return <Suspense><Appointments /></Suspense>;
+}
+
+function Appointments() {
     const [page, setPage] = useState(1);
     const [filterStatus, setFilterStatus] = useState("");
-    const [moving, setMoving] = useState<Appointment | null>(null);
+    const [onlySicme, setOnlySicme] = useState(false);
+    // La ficha abierta va también en la URL: así «atrás» la cierra en vez de salir de Citas
+    const [openForm, setOpenForm] = useState<OpenForm | null>(null);
+    const formParam = useSearchParams().get("ficha");
+    const visible = openForm && formKey(openForm) === formParam ? openForm : null;
     const [notice, setNotice] = useState("");
     const queryClient = useQueryClient();
 
     const { data, isLoading } = useQuery({
-        queryKey: ["admin-appointments", page, filterStatus],
-        queryFn: () => fetchAdminAppointments(page, undefined, filterStatus || undefined),
+        queryKey: ["admin-appointments", page, filterStatus, onlySicme],
+        queryFn: () => fetchAdminAppointments(page, undefined, filterStatus || undefined, onlySicme),
     });
 
     const statusMut = useMutation({
         mutationFn: ({ id, status }: { id: number; status: string }) => updateAppointmentStatus(id, status),
         onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-appointments"] }),
     });
+
+    const { data: sicmePending } = useQuery({
+        queryKey: ["admin-appointments", "sicme-total"],
+        queryFn: () => fetchAdminAppointments(1, undefined, undefined, true),
+    });
+    const sicmeTotal = sicmePending?.pagination.total ?? 0;
+
+    const undoSicme = useMutation({
+        mutationFn: (appt: Appointment) => markSicme(appt, true),
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-appointments"] }),
+    });
+
+    function showForm(form: OpenForm) {
+        setNotice("");
+        setOpenForm(form);
+        const url = `?ficha=${formKey(form)}`;
+        // Con otra ficha ya abierta se reemplaza: «atrás» vuelve siempre al listado
+        if (formParam) window.history.replaceState(null, "", url);
+        else window.history.pushState(null, "", url);
+    }
+
+    function closeForm(message = "") {
+        setOpenForm(null);
+        setNotice(message);
+        window.history.back();
+    }
 
     const appointments = data?.data || [];
     const pagination = data?.pagination;
@@ -42,6 +82,17 @@ export default function AppointmentsPage() {
                 </select>
             </div>
 
+            <label className="mt-4 inline-flex min-h-11 cursor-pointer items-center gap-3 font-medium text-slate-800">
+                <input type="checkbox" checked={onlySicme} className="h-5 w-5 accent-indigo-700"
+                    onChange={(e) => { setOnlySicme(e.target.checked); setFilterStatus(""); setPage(1); }} />
+                Ver solo las pendientes de pasar a SICME ({sicmeTotal})
+            </label>
+
+            {undoSicme.isError && (
+                <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 font-medium text-red-800">
+                    {apiErrorMessage(undoSicme.error, "No se pudo deshacer la marca de SICME.")}
+                </p>
+            )}
             {statusMut.isError && (
                 <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 font-medium text-red-800">
                     {apiErrorMessage(statusMut.error, "No se pudo cambiar el estado de la cita.")}
@@ -49,9 +100,12 @@ export default function AppointmentsPage() {
             )}
 
             <p role="status" className={notice ? "mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 font-medium text-emerald-900" : "sr-only"}>{notice}</p>
-            {moving && (
-                <RescheduleForm key={moving.id} appointment={moving} onClose={() => setMoving(null)}
-                    onDone={(message) => { setMoving(null); setNotice(message); }} />
+            {visible?.kind === "sicme" && visible.appt.sicme_action && (
+                <SicmeForm key={visible.appt.id} appointment={visible.appt} action={visible.appt.sicme_action} onClose={() => closeForm()}
+                    onDone={(message) => { setPage(1); closeForm(message); }} />
+            )}
+            {visible?.kind === "mover" && (
+                <RescheduleForm key={visible.appt.id} appointment={visible.appt} onClose={() => closeForm()} onDone={closeForm} />
             )}
 
             <div className="mt-6 bg-white rounded-2xl border border-slate-100 overflow-x-auto">
@@ -86,6 +140,20 @@ export default function AppointmentsPage() {
                                     </span>
                                     {appt.booked_name && <span className="block text-amber-800">Reservó como: {appt.booked_name}</span>}
                                     {appt.patient_document && <span className="block text-slate-600">Doc. {appt.patient_document}</span>}
+                                    {appt.sicme_action ? (
+                                        <button type="button" aria-label={`${SICME_LABELS[appt.sicme_action]}: cita de ${appt.patient_name}`}
+                                            onClick={() => showForm({ kind: "sicme", appt })}
+                                            className="mt-1 block min-h-10 text-left text-sm font-bold text-indigo-700 hover:underline">
+                                            {SICME_LABELS[appt.sicme_action]}
+                                        </button>
+                                    ) : appt.sicme_start_time && (
+                                        <span className="mt-1 block text-sm text-slate-600">
+                                            En SICME{" "}
+                                            <button type="button" aria-label={`Deshacer: la cita de ${appt.patient_name} no está en SICME`}
+                                                disabled={undoSicme.isPending} onClick={() => { setNotice(""); undoSicme.mutate(appt); }}
+                                                className="min-h-10 font-bold text-indigo-700 hover:underline">Deshacer</button>
+                                        </span>
+                                    )}
                                 </td>
                                 <td className="px-5 py-3 text-sm text-slate-700">
                                     {appt.is_minor ? (
@@ -117,12 +185,15 @@ export default function AppointmentsPage() {
                                     </select>
                                     {(appt.status === "pendiente_confirmacion" || appt.status === "confirmada") && (
                                         <button type="button" aria-label={`Reprogramar la cita de ${appt.patient_name}`}
-                                            onClick={() => { setNotice(""); setMoving(appt); }}
+                                            onClick={() => showForm({ kind: "mover", appt })}
                                             className="mt-1 block w-full min-h-10 text-sm font-bold text-indigo-700 hover:underline">Reprogramar</button>
                                     )}
                                 </td>
                             </tr>
                         ))}
+                        {!isLoading && onlySicme && appointments.length === 0 && (
+                            <tr><td colSpan={7} className="px-5 py-6 text-slate-700">No queda ninguna cita por pasar a SICME.</td></tr>
+                        )}
                     </tbody>
                 </table>
             </div>

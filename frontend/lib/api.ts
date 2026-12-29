@@ -259,10 +259,11 @@ export async function deleteDoctor(id: number) {
     return request<{ message: string }>(`/api/v1/admin/doctors/${id}`, { method: 'DELETE' });
 }
 
-export async function fetchAdminAppointments(page = 1, doctorId?: number, status?: string) {
+export async function fetchAdminAppointments(page = 1, doctorId?: number, status?: string, sicmePending = false) {
     const params = new URLSearchParams({ page: String(page) });
     if (doctorId) params.set('doctor_id', String(doctorId));
     if (status) params.set('status', status);
+    if (sicmePending) params.set('sicme', 'pendientes');
     return request<PaginatedResponse<Appointment>>(`/api/v1/admin/appointments?${params}`);
 }
 
@@ -317,6 +318,13 @@ export async function downloadPatientExport(id: number) {
 export async function updateAppointmentStatus(id: number, status: string) {
     return request<ApiResponse<{ id: number; status: string }>>(`/api/v1/admin/appointments/${id}`, {
         method: 'PUT', body: JSON.stringify({ status }),
+    });
+}
+
+/** Anota que SICME ya refleja la cita tal como se ve en pantalla (409 si cambió). Con undo, la deja como no registrada. */
+export async function markSicme({ id, start_time, doctor_id, status }: Appointment, undo = false) {
+    return request<ApiResponse<{ id: number }>>(`/api/v1/admin/appointments/${id}/sicme`, {
+        method: 'POST', body: JSON.stringify({ start_time, doctor_id, status, undo }),
     });
 }
 

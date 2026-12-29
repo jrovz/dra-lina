@@ -27,6 +27,24 @@
         "cd frontend && export INTERNAL_API_URL=http://localhost:5001 && exec npx next dev -p 3100"
       ],
       "port": 3100
+    },
+    {
+      "name": "demo-backend",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd Backend && FLASK_ENV=development PROXY_COUNT=1 REDIS_URL=memory:// DATABASE_URL=sqlite:///$PWD/instance/demo.db exec .venv/bin/flask --app wsgi run --port 5010"
+      ],
+      "port": 5010
+    },
+    {
+      "name": "demo-web",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd frontend && export INTERNAL_API_URL=http://localhost:5010 && exec npx next dev -p 3010"
+      ],
+      "port": 3010
     }
   ]
 }

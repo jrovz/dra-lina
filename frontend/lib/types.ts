@@ -51,6 +51,9 @@ export interface Service {
     price: number;
 }
 
+/** Lo que falta hacer a mano en SICME con una cita de la web. */
+export type SicmeAction = "registrar" | "mover" | "cancelar";
+
 export interface Appointment {
     id: number;
     patient_name: string;
@@ -70,6 +73,11 @@ export interface Appointment {
     /** Solo si lo escrito al reservar no coincide con la ficha del paciente */
     booked_name?: string | null;
     record_phone?: string | null;
+    contact_email?: string | null;
+    contact_document?: string | null;
+    sicme_action?: SicmeAction | null;
+    /** Hora con la que quedó registrada en SICME; vacía si no está */
+    sicme_start_time?: string | null;
     created_at: string;
 }
 
