@@ -5,6 +5,7 @@ Plataforma web para la Dra. Lina, desarrollada con una API en **Flask** y una we
 ## 🚀 Características Principales
 
 *   **Gestión de Citas**: Sistema de reservas para pacientes (lógica en `Backend/app/services/booking.py`). Cada médico puede tener varias franjas por día; los festivos nacionales se cierran solos (salvo para quien atienda en festivo), y desde el panel se bloquean fechas, se reprograman citas y se registran las que piden por teléfono o en el consultorio (`Backend/app/services/new_appointment.py`). SICME (la historia clínica del consultorio) no documenta API de agenda ni importación de citas: el panel muestra los datos listos para copiar y lleva la cuenta de qué citas falta registrar, mover o cancelar allá (`Backend/app/services/sicme.py`).
+*   **Bot de WhatsApp** (apagado hasta configurarlo): informa de servicios, precios, horarios y cupos, y envía el enlace de reserva; no crea citas ni da consejos médicos (`Backend/app/services/whatsapp/`). Plan en [`docs/plan-chatbot-whatsapp.md`](docs/plan-chatbot-whatsapp.md); instalación en [`deploy/README.md`](deploy/README.md), sección 7.
 *   **Gestión de Contenidos (Blog)**: Editor de blog con soporte de IA.
 *   **Agente de Investigación IA**: Utiliza **LangChain** y **LangGraph** para investigar temas médicos, generar estructuras y redactar borradores completos.
 *   **Generación de Imágenes**: Integración con DALL-E 3 y Google Imagen 3.

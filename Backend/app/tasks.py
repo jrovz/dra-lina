@@ -1,5 +1,5 @@
 """
-Celery tasks for async AI operations.
+Celery tasks for async AI operations and the WhatsApp bot.
 """
 import logging
 from celery_app import celery
@@ -27,3 +27,10 @@ def generate_image_task(self, title, model='dall-e-3'):
     from utils.ai_services import generate_featured_image
     logger.info("Task %s: generating image for '%s'", self.request.id, title)
     return generate_featured_image(title, model=model)
+
+
+# Sin resultado guardado: el mensaje del paciente no debe quedar en Redis más de lo necesario.
+@celery.task(name='whatsapp.reply', ignore_result=True)
+def whatsapp_reply_task(message):
+    from app.services.whatsapp.bot import handle
+    handle(message)

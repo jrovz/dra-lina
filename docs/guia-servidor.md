@@ -76,12 +76,13 @@ Las llamadas de IA van directo de Nginx a Flask porque tardan hasta 3 minutos, y
 |---|---|---|---|
 | `dra-lina-api` | servicio | API Flask con gunicorn | siempre |
 | `dra-lina-web` | servicio | Web Next.js | siempre |
+| `dra-lina-worker` | servicio | Bot de WhatsApp: responde los mensajes en cola | siempre, si se instaló |
 | `nginx`, `postgresql`, `redis-server` | servicios | proxy, base de datos, Redis | siempre |
 | `dra-lina-backup.timer` | timer | copia cifrada de la base | todos los días, 02:15 |
 | `dra-lina-purge.timer` | timer | anonimiza pacientes sin citas en 24 meses (Ley 1581) | día 1 de cada mes, 03:30 |
 | `certbot.timer` | timer | renueva el certificado HTTPS | dos veces al día (solo renueva si falta poco) |
 
-Los timers de copia y purga existen solo si se instalaron siguiendo [`deploy/README.md`](../deploy/README.md).
+Los timers de copia y purga y `dra-lina-worker` existen solo si se instalaron siguiendo [`deploy/README.md`](../deploy/README.md).
 
 ---
 
@@ -207,6 +208,7 @@ Cinco líneas `active` = todo bien.
 | `journalctl -u dra-lina-api --since "1 hour ago"` | Lo de la última hora. También vale `--since today` o `--since "2026-12-16 08:00"`. |
 | `journalctl -u dra-lina-api -p err` | Solo errores. |
 | `journalctl -u dra-lina-web -n 100` | Web Next.js. |
+| `journalctl -u dra-lina-worker -n 100` | Bot de WhatsApp: qué pasó con cada mensaje, sin el texto ni el teléfono. |
 | `journalctl -u dra-lina-backup -n 20` | Resultado de las últimas copias de seguridad. |
 | `journalctl -u dra-lina-purge -n 20` | Resultado de la última purga mensual. |
 
@@ -259,7 +261,7 @@ Qué hace `deploy/deploy.sh` en el servidor:
 - Reinstala dependencias de Python o de npm solo si cambiaron `requirements.txt` o `package-lock.json`.
 - Aplica las migraciones de la base (`flask db upgrade`).
 - Compila el frontend en una carpeta nueva (alterna entre `frontend/.next-a` y `frontend/.next-b`). Mientras compila, la web sigue sirviendo la versión anterior; si la compilación falla, no se toca nada.
-- Reinicia `dra-lina-api` y `dra-lina-web` (corte de pocos segundos) y comprueba que ambos respondan.
+- Reinicia `dra-lina-api` y `dra-lina-web` (corte de pocos segundos) y comprueba que ambos respondan. Si `dra-lina-worker` está instalado, también lo reinicia; necesita su propio permiso en sudoers ([`deploy/README.md`](../deploy/README.md), sección 7).
 - Guarda en `/srv/dra-lina/.deploy-state/` el último commit desplegado con éxito y la carpeta activa del frontend.
 
 **Desplegar a mano** desde el servidor (por ejemplo, si GitHub Actions no está disponible):
@@ -287,7 +289,7 @@ sudo nano /etc/dra-lina/backend.env
 sudo systemctl restart dra-lina-api
 ```
 
-El servicio solo lee el archivo al arrancar, por eso hay que reiniciar. Reglas del archivo (lo leen tanto systemd como bash, y deben entenderlo igual):
+El servicio solo lee el archivo al arrancar, por eso hay que reiniciar. Si cambiaste algo del bot de WhatsApp, reinicia también `dra-lina-worker`. Reglas del archivo (lo leen tanto systemd como bash, y deben entenderlo igual):
 
 - `NOMBRE=valor`, sin espacios alrededor del `=`.
 - **Si el valor tiene espacios, paréntesis u otros símbolos, va entre comillas dobles**: `PRIVACY_CONTACT_PHONE="+57 300 000 0000"`. Sin comillas, bash toma lo que va después del espacio como un comando.
@@ -552,6 +554,7 @@ systemctl is-active nginx postgresql redis-server dra-lina-api dra-lina-web; df 
 | Todos los visitantes quedan bloqueados por "demasiadas peticiones" | `PROXY_COUNT` mal puesto: la API ve a todos con la misma IP | Debe ser `1` (solo Nginx delante de Flask). |
 | El editor del blog dice que la IA no está disponible | Falta `ANTHROPIC_API_KEY`, clave inválida o sin saldo | Revisa la clave y el saldo en Claude Console; reinicia la API tras cambiarla. |
 | Solo falla la imagen del blog | `OPENAI_API_KEY` | Igual que la anterior, en la consola de OpenAI. |
+| El bot de WhatsApp no responde | Servicio caído, variables incompletas, token de Meta vencido o tarjeta de Meta rechazada | `systemctl status dra-lina-worker`; `journalctl -u dra-lina-api -u dra-lina-worker --since "1 hour ago" \| grep -i whatsapp`: dice qué variable falta o el código de error de Meta. |
 | El aviso de certificado vencido | Falló la renovación | `sudo certbot renew` y lee el error (a menudo, DNS o puerto 80 cerrado). |
 | Disco lleno | Logs, copias o imágenes | `sudo du -sh /var/log /var/backups/dra-lina /srv/dra-lina/Backend/static`; `sudo journalctl --vacuum-time=90d`. |
 | `npm run build` muere sin mensaje claro | Memoria insuficiente | `free -h`; añade swap: `sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile` (y agrégalo a `/etc/fstab` para que dure). |

@@ -37,6 +37,9 @@ changed_since_ok() {
     ! git -C "$APP_DIR" diff --quiet "$last" HEAD -- "$@"
 }
 
+# El bot de WhatsApp es opcional: solo cuenta si su servicio está instalado y activado.
+has_worker() { systemctl is-enabled --quiet dra-lina-worker 2>/dev/null; }
+
 # Espera a que una URL responda 2xx (hasta ~60 s).
 wait_for() {
     local url="$1" i
@@ -74,6 +77,12 @@ main() {
     fi
     git merge-base --is-ancestor "$target" "origin/$BRANCH" 2>/dev/null \
         || fail "el commit $target no está en origin/$BRANCH"
+
+    # Se comprueba antes de tocar nada: sin el permiso, el bot seguiría con el código viejo.
+    if has_worker; then
+        sudo -n -l /usr/bin/systemctl restart dra-lina-worker >/dev/null 2>&1 \
+            || fail "falta el permiso para reiniciar dra-lina-worker (deploy/README.md, sección 7)"
+    fi
 
     local before
     before="$(git rev-parse HEAD)"
@@ -125,10 +134,19 @@ main() {
 
     log "Reiniciando servicios"
     sudo -n /usr/bin/systemctl restart dra-lina-api dra-lina-web
+    if has_worker; then
+        sudo -n /usr/bin/systemctl restart dra-lina-worker
+    fi
 
     log "Comprobando"
     wait_for "http://127.0.0.1:5000/api/health" || fail "la API no responde: journalctl -u dra-lina-api -n 50"
     wait_for "http://127.0.0.1:3000/" || fail "la web no responde: journalctl -u dra-lina-web -n 50"
+    if has_worker; then
+        sleep 5  # si falla al arrancar, systemd ya lo muestra
+        systemctl is-active --quiet dra-lina-worker \
+            || fail "el bot de WhatsApp no arrancó: journalctl -u dra-lina-worker -n 50"
+        echo "OK dra-lina-worker"
+    fi
 
     git rev-parse HEAD > "$OK_FILE"
     log "Desplegado $(git log -1 --format='%h %s' HEAD)"

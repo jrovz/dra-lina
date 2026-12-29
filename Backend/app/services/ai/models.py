@@ -8,6 +8,14 @@ DEFAULT_TEXT_MODEL = 'claude-opus-5-5'
 DEFAULT_TEXT_MODELS = 'claude-opus-5-5,claude-sonnet-5-5'
 
 
+# El bot de WhatsApp usa su propio modelo, fuera de la lista del editor del blog.
+DEFAULT_BOT_MODEL = 'claude-haiku-5-5'
+
+
+def bot_model() -> str:
+    return (os.getenv('AI_BOT_MODEL') or DEFAULT_BOT_MODEL).strip()
+
+
 def allowed_models() -> list[str]:
     models = [m.strip() for m in (os.getenv('AI_TEXT_MODELS') or '').split(',') if m.strip()]
     return models or DEFAULT_TEXT_MODELS.split(',')

@@ -108,3 +108,58 @@ gunicorn --timeout 180 wsgi:app
 ```
 
 En el equipo de desarrollo, en lugar de la clave sirve `ant auth login` (inicio de sesión en el navegador con una cuenta de Claude Console).
+
+## 7. Bot de WhatsApp
+
+Responde preguntas sobre servicios, precios, horarios y cupos, y envía el enlace de reserva ([`docs/plan-chatbot-whatsapp.md`](../docs/plan-chatbot-whatsapp.md)). Meta entrega los mensajes en `https://TU_DOMINIO/api/v1/whatsapp/webhook`; la API los pone en una cola de Redis y `dra-lina-worker` los responde.
+
+**Está apagado hasta poner `WHATSAPP_ENABLED=1`.** Antes de abrirlo al público faltan las tareas del consultorio que lista el plan.
+
+En `/etc/dra-lina/backend.env`:
+
+| Variable | Para qué | Por defecto |
+|---|---|---|
+| `WHATSAPP_ENABLED` | `1` enciende el bot; vacío lo apaga | apagado |
+| `WHATSAPP_TOKEN` | Token de Meta para enviar mensajes | obligatoria |
+| `WHATSAPP_PHONE_NUMBER_ID` | Id del número en Meta (no es el teléfono) | obligatoria |
+| `WHATSAPP_APP_SECRET` | Secreto de la app de Meta; comprueba que los avisos vienen de Meta | obligatoria |
+| `WHATSAPP_VERIFY_TOKEN` | Clave inventada por ti; se escribe igual en Meta al registrar el webhook | obligatoria para registrar el webhook |
+| `WHATSAPP_HANDOFF_CONTACT` | Contacto al que pasa el bot, tal como lo leerá el paciente: `"300 000 0000, lunes a viernes de 8 a 5"` | obligatoria |
+| `PUBLIC_SITE_URL` | Dirección de la web, `https://TU_DOMINIO` | obligatoria |
+| `ANTHROPIC_API_KEY` | La misma del estudio de IA | obligatoria |
+| `AI_BOT_MODEL` | Modelo de Claude del bot | `claude-haiku-5-5` |
+| `WHATSAPP_DAILY_PER_USER` | Mensajes respondidos al día por persona | `30` |
+| `WHATSAPP_DAILY_TOTAL` | Mensajes respondidos al día en total | `500` |
+| `WHATSAPP_API_VERSION` | Versión de la API de Meta | `v27.0` |
+
+Instalación, una sola vez y como `admin`, **después** de desplegar esta versión:
+
+1. Permite que el despliegue reinicie el servicio nuevo (se añade una línea; la que ya existe no cambia):
+
+   ```bash
+   echo 'dra-lina ALL=(root) NOPASSWD: /usr/bin/systemctl restart dra-lina-worker' | sudo tee -a /etc/sudoers.d/dra-lina-deploy
+   ```
+
+   ```bash
+   sudo visudo -c
+   ```
+
+2. Añade las variables a `backend.env` y reinicia la API: `sudo systemctl restart dra-lina-api`.
+
+3. Instala el servicio:
+
+   ```bash
+   sudo cp /srv/dra-lina/deploy/systemd/dra-lina-worker.service /etc/systemd/system/
+   ```
+
+   ```bash
+   sudo systemctl daemon-reload && sudo systemctl enable --now dra-lina-worker
+   ```
+
+4. En la app de Meta, registra la dirección del webhook con la misma clave de `WHATSAPP_VERIFY_TOKEN` y suscribe el campo `messages`.
+
+**Apagarlo:** quita `WHATSAPP_ENABLED` y reinicia los dos: `sudo systemctl restart dra-lina-api dra-lina-worker`. Mientras está apagado, los mensajes se descartan sin respuesta.
+
+**Textos fijos y palabras de urgencia:** `Backend/app/services/whatsapp/texts.py`.
+
+**Qué queda guardado.** Redis conserva cada conversación hasta 24 horas después del último mensaje, y la huella (no el número) de quién escribió hasta 8 días. Los mensajes en espera incluyen el teléfono y el texto hasta que el worker los atiende. Si Redis guarda copias en disco (`/var/lib/redis`), también pasan por ahí. Los registros del servidor solo tienen estados.
