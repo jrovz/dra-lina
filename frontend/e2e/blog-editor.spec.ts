@@ -118,4 +118,23 @@ test("el editor carga el artículo, guarda borradores y publica solo con la revi
     expect(saved.content).toContain('alt="Bebé &quot;sano&quot;"');
     expect(saved.content).toContain("<p>Dato</p>");
     expect(saved.references).toContain("OMS: lactancia");
+
+    // A5: en la web las referencias son una lista de enlaces, no el JSON guardado
+    const publish = await request.put(`${API_URL}/api/v1/admin/posts/${trickyId}`, {
+        headers: auth,
+        data: {
+            is_published: true, review_confirmed: true,
+            references: JSON.stringify([
+                { title: "OMS: lactancia", url: "https://www.who.int", snippet: "extracto" },
+                { title: "Enlace no válido", url: "javascript:alert(1)" },
+            ]),
+        },
+    });
+    expect(publish.status()).toBe(200);
+    await page.goto(`/blog/${trickyId}`);
+    const references = page.getByRole("region", { name: "Referencias" });
+    await expect(references.getByRole("listitem")).toHaveCount(2);
+    await expect(references.getByRole("link", { name: "OMS: lactancia" })).toHaveAttribute("href", "https://www.who.int");
+    await expect(references.getByRole("link")).toHaveCount(1);
+    await expect(references).not.toContainText("snippet");
 });

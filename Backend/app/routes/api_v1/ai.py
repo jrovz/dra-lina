@@ -78,9 +78,13 @@ def ai_generate_draft():
         return jsonify({'task_id': task.id, 'status': 'PENDING'}), 202
 
     from utils.ai_services import generate_blog_draft
+    from app.services.ai import AIUnavailable
     from app.services.ai.client import time_budget
-    with time_budget(SYNC_BUDGET_SECONDS):
-        result = generate_blog_draft(topic, model=model, research=research)
+    try:
+        with time_budget(SYNC_BUDGET_SECONDS):
+            result = generate_blog_draft(topic, model=model, research=research)
+    except AIUnavailable as exc:
+        return jsonify({'error': exc.message}), 502
     return jsonify({'content': result})
 
 
