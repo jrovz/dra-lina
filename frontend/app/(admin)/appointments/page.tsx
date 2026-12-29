@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { apiErrorMessage, fetchAdminAppointments, markSicme, updateAppointmentStatus } from "@/lib/api";
+import NewAppointmentForm from "@/components/admin/NewAppointmentForm";
 import RescheduleForm from "@/components/admin/RescheduleForm";
 import SicmeForm, { SICME_LABELS } from "@/components/admin/SicmeForm";
 import type { Appointment } from "@/lib/types";
@@ -12,9 +13,9 @@ import { APPOINTMENT_STATUSES, statusClass, statusLabel } from "@/lib/appointmen
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 
-type OpenForm = { kind: "sicme" | "mover"; appt: Appointment };
+type OpenForm = { kind: "sicme" | "mover"; appt: Appointment } | { kind: "nueva" };
 
-const formKey = ({ kind, appt }: OpenForm) => `${kind}-${appt.id}`;
+const formKey = (form: OpenForm) => form.kind === "nueva" ? "nueva" : `${form.kind}-${form.appt.id}`;
 
 export default function AppointmentsPage() {
     return <Suspense><Appointments /></Suspense>;
@@ -72,8 +73,10 @@ function Appointments() {
 
     return (
         <div>
-            <div className="flex items-center justify-between">
-                <h1 className="text-2xl font-extrabold text-slate-900">Citas</h1>
+            <div className="flex flex-wrap items-center gap-3">
+                <h1 className="mr-auto text-2xl font-extrabold text-slate-900">Citas</h1>
+                <button type="button" onClick={() => showForm({ kind: "nueva" })}
+                    className="inline-flex min-h-11 items-center rounded-full bg-indigo-700 px-5 font-bold text-white hover:bg-indigo-800">Nueva cita</button>
                 <label htmlFor="filtro-estado" className="sr-only">Filtrar por estado</label>
                 <select id="filtro-estado" value={filterStatus} onChange={(e) => { setFilterStatus(e.target.value); setPage(1); }}
                     className="min-h-11 px-3 border border-slate-300 rounded-xl bg-white text-slate-900 focus:border-indigo-600">
@@ -100,6 +103,7 @@ function Appointments() {
             )}
 
             <p role="status" className={notice ? "mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 font-medium text-emerald-900" : "sr-only"}>{notice}</p>
+            {visible?.kind === "nueva" && <NewAppointmentForm onClose={() => closeForm()} onDone={closeForm} />}
             {visible?.kind === "sicme" && visible.appt.sicme_action && (
                 <SicmeForm key={visible.appt.id} appointment={visible.appt} action={visible.appt.sicme_action} onClose={() => closeForm()}
                     onDone={(message) => { setPage(1); closeForm(message); }} />

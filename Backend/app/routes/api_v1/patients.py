@@ -93,6 +93,7 @@ def _patient_file(p):
             'scope_sensitive': c.scope_sensitive,
             'scope_reminders': c.scope_reminders,
             'granted_by': c.granted_by,
+            'channel_label': privacy.CONSENT_CHANNELS.get(c.channel, c.channel),
             'guardian_name': c.guardian.full_name if c.guardian else None,
             'granted_at': _iso_utc(c.granted_at),
             'revoked_at': _iso_utc(c.revoked_at),

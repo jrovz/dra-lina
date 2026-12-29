@@ -151,7 +151,7 @@ export default function PatientFilePage() {
                 <h2 id="titulo-autorizaciones" className={h2}>Autorizaciones de tratamiento de datos</h2>
                 {file.consents.length === 0 ? (
                     <p className="mt-3 text-slate-600">
-                        No hay autorizaciones registradas (citas creadas antes de que existiera el registro, o desde el panel).
+                        No hay autorizaciones registradas (citas creadas antes de que existiera el registro, o traídas de SICME).
                     </p>
                 ) : (
                     <ul className="mt-3 space-y-3">
@@ -165,7 +165,7 @@ export default function PatientFilePage() {
                                 </p>
                                 <p className="mt-1 text-slate-700">
                                     {c.granted_by === "representante" ? `Por el responsable legal${c.guardian_name ? `: ${c.guardian_name}` : ""}` : "Por el titular"}
-                                    {" · "}Política versión {c.policy_version}
+                                    {" · "}{c.channel_label}{" · "}Política versión {c.policy_version}
                                 </p>
                                 <p className="mt-1 text-slate-700">
                                     Datos personales: {c.scope_general ? "sí" : "no"} · Datos de salud: {c.scope_sensitive ? "sí" : "no"} ·

@@ -101,6 +101,7 @@ export class ApiError extends Error {
 // --- Public Endpoints ---
 
 import type {
+    StaffConsentChannel,
     PaginatedResponse, ApiResponse, BlogPostListItem, BlogPost, BlogPostInput,
     Doctor, Service, LoginResponse, DashboardStats, Appointment, TaskStatus,
     NextSlot, DoctorSchedule, ScheduleBlock, ClosedReason, ConsentInfo, GuardianInput,
@@ -313,6 +314,26 @@ export async function downloadPatientExport(id: number) {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+}
+
+/** Horas libres para una cita nueva, sin la antelación máxima de la web. */
+export async function fetchAdminSlots(doctorId: number, serviceId: number, date: string) {
+    const params = new URLSearchParams({ date, service_id: String(serviceId) });
+    return request<ApiResponse<string[]> & { closed: ClosedReason; closed_detail: string | null }>(
+        `/api/v1/admin/doctors/${doctorId}/slots?${params}`);
+}
+
+/** Cita tomada por el consultorio, o traída de SICME (`from_sicme`, sin autorización). */
+export async function createAdminAppointment(data: {
+    name: string; document_id: string; phone?: string; email?: string; age: number; is_minor: boolean;
+    service_id: number; doctor_id: number; date: string; time: string;
+    from_sicme?: boolean;
+    guardian?: GuardianInput;
+    consent?: { policy_version: string; general: boolean; sensitive: boolean; reminders: boolean; channel: StaffConsentChannel };
+}) {
+    return request<ApiResponse<{ id: number; status: string; start_time: string }>>('/api/v1/admin/appointments', {
+        method: 'POST', body: JSON.stringify(data),
+    });
 }
 
 export async function updateAppointmentStatus(id: number, status: string) {

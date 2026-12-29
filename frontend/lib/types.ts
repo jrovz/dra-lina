@@ -90,6 +90,9 @@ export interface ConsentInfo {
     adult_age: number;
 }
 
+/** Cómo recoge el consultorio la autorización (las de la web las da el propio paciente). */
+export type StaffConsentChannel = "telefono" | "presencial";
+
 export interface GuardianInput {
     full_name: string;
     document_type: string;
@@ -250,6 +253,7 @@ export interface PatientFile {
         scope_reminders: boolean;
         granted_by: string;
         guardian_name: string | null;
+        channel_label: string;
         granted_at: string | null;
         revoked_at: string | null;
     }[];

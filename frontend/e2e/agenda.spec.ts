@@ -1,13 +1,5 @@
-import { test, expect, type Page } from "@playwright/test";
-import { ADMIN, adultPatient, bookViaApi, displayTime, freeSlots, nextSlot } from "./helpers";
-
-async function loginAsAdmin(page: Page) {
-    await page.goto("/login");
-    await page.getByLabel("Usuario").fill(ADMIN.user);
-    await page.getByLabel("Contraseña").fill(ADMIN.password);
-    await page.getByRole("button", { name: "Iniciar sesión" }).click();
-    await expect(page).toHaveURL(/\/dashboard$/);
-}
+import { test, expect } from "@playwright/test";
+import { adultPatient, bookViaApi, displayTime, freeSlots, loginAsAdmin, nextSlot } from "./helpers";
 
 test("el panel añade una pausa, bloquea un día y mueve la cita que quedó en él", async ({ page, request }) => {
     const slot = await nextSlot(request);
