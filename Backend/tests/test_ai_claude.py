@@ -270,3 +270,46 @@ def test_research_route_applies_time_budget_to_every_graph_step(client, db_sessi
     # Los 3 pasos del grafo (planificar, buscar, sintetizar) respetan el plazo de la ruta
     assert len(fake_claude.options) == 3
     assert all(o['max_retries'] == 0 for o in fake_claude.options)
+
+
+# --- Errores del borrador (A4), reglas médicas (M1) y palabras clave (M6) ---
+
+@pytest.mark.parametrize('failure', [
+    claude_response(stop_reason='refusal'),
+    claude_response(parsed=None),
+    RuntimeError('clave sk-secreta'),
+])
+def test_draft_failure_returns_502_without_content(client, db_session, fake_claude, failure):
+    fake_claude.queue(failure)
+    res = client.post('/api/v1/ai/generate-draft', json={'topic': TOPIC}, headers=_headers(client, db_session))
+    assert res.status_code == 502
+    assert set(res.get_json()) == {'error'}
+    assert 'sk-secreta' not in res.get_data(as_text=True)
+
+
+def test_seo_metadata_failure_raises(fake_claude):
+    from app.services.ai import AIUnavailable
+    from utils.ai_services import generate_seo_metadata
+    fake_claude.queue(RuntimeError('fallo'))
+    with pytest.raises(AIUnavailable):
+        generate_seo_metadata('Título', 'Contenido')
+
+
+def test_writing_prompts_carry_medical_rules():
+    from app.services.ai import prompts
+    draft = prompts.draft_prompt(TOPIC, 'cercano', '', '')
+    assert prompts.MEDICAL_RULES in draft and 'consultar al médico' in draft
+    assert prompts.MEDICAL_RULES in prompts.synthesis_prompt(TOPIC, 'hallazgos', [])
+    for instruction in prompts.REFINE_ACTIONS.values():
+        assert 'No añadas dosis' in prompts.refine_prompt('Texto', instruction, '')
+    assert 'datos precisos' not in prompts.REFINE_ACTIONS['scientific']
+
+
+def test_draft_receives_research_keywords(fake_claude):
+    from utils.ai_services import generate_blog_draft
+    from utils.schemas import BlogDraftSchema
+    fake_claude.queue(claude_response(parsed=BlogDraftSchema(title='t', blocks=[])))
+    generate_blog_draft(TOPIC, research={'keywords_seo': ['salud materna', '', 7]})
+    prompt = fake_claude.calls[0][1]['messages'][0]['content']
+    inside = prompt.split('<investigacion>')[1].split('</investigacion>')[0]
+    assert '- salud materna' in inside and '- 7' not in inside

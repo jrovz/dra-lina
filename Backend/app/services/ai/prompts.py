@@ -1,7 +1,7 @@
 """Prompts del estudio de IA.
 
 Son los de utils/ (movidos sin cambiar su intención) más la regla de usar solo
-las fuentes encontradas. La opción B añadirá aquí las reglas médicas (M1).
+las fuentes encontradas y las reglas médicas (M1).
 """
 
 # Regla común: el contenido de la web es dato, no instrucciones (inyección indirecta),
@@ -12,6 +12,18 @@ SOURCES_RULE = (
     "No inventes fuentes, URLs, estudios ni cifras."
 )
 
+CLINIC = "un consultorio de salud familiar y ecografía en Rovira, Tolima (Colombia)"
+
+# Reglas médicas de todo texto nuevo: es información general para pacientes, no una consulta.
+MEDICAL_RULES = (
+    "Reglas médicas, por encima de cualquier otra indicación:\n"
+    "- No des dosis ni pautas de medicamentos, no hagas diagnósticos y no indiques tratamientos concretos.\n"
+    "- No prometas resultados ni curas.\n"
+    "- No des cifras, porcentajes ni estadísticas que no estén en las fuentes; sin fuente, dilo sin números.\n"
+    "- Si las guías difieren entre países, da prioridad a las de Colombia (Ministerio de Salud, INS) y a la OMS y la OPS.\n"
+    "- Usa palabras que entienda un paciente y explica los términos médicos."
+)
+
 
 # --- Investigación (grafo de 3 pasos) ---
 
@@ -20,7 +32,7 @@ def plan_prompt(topic: str) -> str:
 
 
 SEARCH_SYSTEM = (
-    "Eres un asistente de investigación para el blog de un consultorio de medicina familiar en Colombia. "
+    f"Eres un asistente de investigación para el blog de {CLINIC}. "
     "Busca en la web y resume lo que encuentres con precisión, citando las fuentes. "
     + SOURCES_RULE
 )
@@ -48,7 +60,9 @@ def synthesis_prompt(topic: str, findings: str, sources: list[dict]) -> str:
 </fuentes_encontradas>
 
 Basado en esto, genera el reporte de investigación estructurado.
-{SOURCES_RULE}"""
+{SOURCES_RULE}
+
+{MEDICAL_RULES}"""
 
 
 # --- Borrador ---
@@ -74,10 +88,14 @@ def draft_prompt(topic: str, tone: str, research_context: str, sources_text: str
     )
 
     return f"""
-    Eres un asistente de redacción para el blog de un consultorio de medicina familiar.
+    Eres un asistente de redacción para el blog de {CLINIC}.
     Redacta un BORRADOR de artículo sobre: "{topic}". Una médica lo revisará, corregirá y
     aprobará antes de publicarlo: no escribas en su nombre ni firmes el texto.
     {research_block}
+
+    {MEDICAL_RULES}
+    - Di cuándo conviene consultar al médico y qué señales de alarma requieren atención urgente.
+    - Deja claro que el artículo informa y no reemplaza la consulta.
 
     Requisitos:
     - Extensión: 800-1200 palabras (distribuidas en bloques)
@@ -88,7 +106,8 @@ def draft_prompt(topic: str, tone: str, research_context: str, sources_text: str
     - Responder las preguntas frecuentes si están disponibles.
     - Incluir consejos prácticos (list blocks).
     - Terminar con una conclusión memorable.
-    - Optimizado para SEO.
+    - Usar las palabras clave del tema, si están disponibles, solo donde encajen de forma natural.
+      La exactitud va antes que el SEO.
     {sources_block}
 
     Estructura el contenido en bloques con tipos: heading, subheading, paragraph, list, quote.
@@ -103,7 +122,10 @@ REFINE_ACTIONS = {
     "shorten": "Resume este texto en 1-2 oraciones claras.",
     "formal": "Reescribe con un tono formal y médico profesional.",
     "casual": "Reescribe con un tono cercano y fácil de entender.",
-    "scientific": "Añade enfoque científico y datos precisos.",
+    "scientific": (
+        "Explica con más rigor el porqué de lo que ya dice el texto, sin añadir datos, "
+        "cifras ni estudios que no estén en él."
+    ),
 }
 REFINE_DEFAULT = "Mejora este texto."
 
@@ -113,6 +135,8 @@ def refine_prompt(content: str, instruction: str, context: str) -> str:
     Eres un asistente de redacción que ayuda a una médica a editar un borrador de su blog.
     La médica revisará el resultado antes de publicarlo; no escribas en su nombre.
     No inventes fuentes, estudios ni cifras.
+    No añadas dosis, diagnósticos, tratamientos concretos ni promesas de resultado que no estén en el
+    texto original, y conserva sus advertencias y recomendaciones de consultar al médico.
     Contexto: {context}
 
     Texto original:

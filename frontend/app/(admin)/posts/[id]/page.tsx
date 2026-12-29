@@ -11,6 +11,7 @@ import {
     aiGenerateImage, aiRefineBlock, aiSeoAnalyze, ApiError
 } from "@/lib/api";
 import type { BlogPost } from "@/lib/types";
+import { parseReferences, type Reference } from "@/lib/references";
 import { escapeHtml, htmlToBlocks, type Block, type BlockType } from "@/lib/postBlocks";
 
 // ============ TYPES ============
@@ -58,18 +59,6 @@ const AI_BLOCK_ACTIONS = [
 
 let blockCounter = 0;
 function newBlockId() { return `block-${blockCounter++}`; }
-
-type Reference = { title: string; url?: string; snippet?: string };
-
-/** Referencias guardadas: el editor las guarda como JSON; las antiguas pueden ser texto. */
-function parseReferences(raw: string | null | undefined): Reference[] | string | null {
-    if (!raw?.trim()) return null;
-    try {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed.filter((r) => r && typeof r.title === "string");
-    } catch { /* texto libre */ }
-    return raw;
-}
 
 function ReferenceList({ refs }: { refs: Reference[] | string }) {
     if (typeof refs === "string") return <p className="text-sm text-slate-700 whitespace-pre-line">{refs}</p>;

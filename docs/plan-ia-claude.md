@@ -98,8 +98,8 @@ Los nombres, parámetros y respuestas de las funciones se quedan iguales. Las ru
 
 ## Lo que queda para B (ya preparado)
 
-- 502 en las demás rutas (A4).
-- Reglas médicas en `prompts.py` y palabras clave al borrador (M1, M6).
+- ~~502 en las demás rutas (A4).~~ Hecho el 2026-12-29.
+- ~~Reglas médicas en `prompts.py` y palabras clave al borrador (M1, M6).~~ Hecho el 2026-12-29.
 - Quitar el selector, porque `models.py` ya existe (M5).
 - Pasar las funciones de `utils/` a `app/services/ai/` y borrar LangChain, LangGraph y el puente con `sys.path` en `app/services/ai_service.py` (B1–B3).
 - Decidir qué hacer con la imagen (C2, C3).

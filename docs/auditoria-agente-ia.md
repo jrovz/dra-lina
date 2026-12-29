@@ -277,8 +277,13 @@ Plan: `docs/plan-ia-claude.md`. El flujo del editor no cambia; el texto y la bú
 
 **Sigue abierto (queda para la opción B):**
 
-- **A4.** El borrador y los metadatos SEO aún devuelven un contenido de error en vez de 502. Ya no incluyen el texto de la excepción.
-- **M1 y M6.** Faltan las reglas médicas en los prompts y pasar las palabras clave al borrador.
 - **B1–B3.** Hay que mover las funciones de `utils/` a `app/services/ai/` y quitar LangChain, LangGraph y el puente con `sys.path`.
 - **C2 y C3.** La imagen sigue rota: falta decidir el modelo de imagen.
 - **A1 y A2.** Las llamadas siguen siendo síncronas. La investigación hace 3 llamadas seguidas dentro de 165 s; un tema difícil puede quedarse sin tiempo y dar 502. El modo asíncrono con Celery lo resolvería.
+
+### Errores, reglas médicas y referencias (2026-12-29)
+
+- **A4 corregido.** Si falla el borrador, `/ai/generate-draft` responde 502 y el editor conserva sus bloques. Los metadatos SEO lanzan `AIUnavailable`.
+- **A5 corregido.** La página del artículo muestra las referencias como lista de enlaces (`frontend/lib/references.ts`, compartido con el editor). Solo se enlazan URLs http(s); las referencias antiguas en texto libre se muestran como texto.
+- **M1 corregido.** `prompts.py` tiene `MEDICAL_RULES` en la síntesis y el borrador: sin dosis, diagnósticos, tratamientos ni cifras sin fuente. El borrador indica cuándo consultar. El menú por bloque no puede añadir nada de eso, y «Científico» ya no pide datos nuevos. Son instrucciones al modelo, no un filtro: la revisión de la doctora sigue siendo la defensa principal.
+- **M6 corregido.** Las palabras clave de la investigación llegan al borrador (hasta 10).

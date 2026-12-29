@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 load_dotenv()
 
 MAX_DRAFT_SOURCES = 5
+MAX_DRAFT_KEYWORDS = 10
 
 
 def research_topic(topic: str, model: str | None = None) -> dict:
@@ -68,6 +69,11 @@ def _research_context(research: dict) -> tuple[str, list[dict]]:
             elif isinstance(q, dict):
                 context += f"- {q.get('pregunta', q.get('question', str(q)))}\n"
 
+    keywords = [k.strip() for k in research.get('keywords_seo') or [] if isinstance(k, str) and k.strip()]
+    if keywords:
+        context += "\n\nPalabras clave del tema:\n"
+        context += "\n".join(f"- {k}" for k in keywords[:MAX_DRAFT_KEYWORDS])
+
     # La investigación llega del navegador: solo pasan URLs https de dominios confiables.
     sources = []
     for ref in research.get('references', []) or []:
@@ -81,10 +87,11 @@ def generate_blog_draft(topic: str, tone: str = "profesional y empático",
                         research: dict = None) -> dict:
     """
     Genera un borrador de blog estructurado con salida estructurada de Claude.
-    Si se proporciona `research`, usa sus puntos clave y fuentes. El cuerpo no
+    Si se proporciona `research`, usa sus puntos clave, palabras clave y fuentes. El cuerpo no
     lleva referencias: el editor las guarda aparte (post.references) desde la
     investigación, y se descarta cualquier sección de referencias que escriba el modelo.
     Retorna un dict con 'title' y 'blocks' (lista de ContentBlock).
+    Lanza AIUnavailable si falla: un error nunca se devuelve como contenido del artículo.
     """
     research_context, sources = ("", [])
     if research and isinstance(research, dict):
@@ -95,12 +102,11 @@ def generate_blog_draft(topic: str, tone: str = "profesional y empático",
 
     try:
         result = parse([{"role": "user", "content": prompt}], BlogDraftSchema, model=model, effort="medium")
+    except AIUnavailable:
+        raise
     except Exception:
         logger.exception("Draft generation failed for topic: %s", topic)
-        return {
-            "title": topic,
-            "blocks": [{"type": "paragraph", "content": "Error al generar contenido. Inténtalo de nuevo."}]
-        }
+        raise AIUnavailable()
 
     draft = result.model_dump()
     draft["blocks"] = _without_reference_section(draft["blocks"])
@@ -121,6 +127,7 @@ def _without_reference_section(blocks: list[dict]) -> list[dict]:
 def generate_seo_metadata(title: str, content: str) -> dict:
     """
     Genera metadatos SEO con salida estructurada (modelo de la configuración).
+    Lanza AIUnavailable si falla.
     """
     # Truncar contenido para el prompt
     content_preview = content[:2000] if len(content) > 2000 else content
@@ -129,13 +136,11 @@ def generate_seo_metadata(title: str, content: str) -> dict:
         result = parse([{"role": "user", "content": prompts.seo_prompt(title, content_preview)}],
                        SeoMetadataSchema, effort="low", max_tokens=4000)
         return result.model_dump()
+    except AIUnavailable:
+        raise
     except Exception:
         logger.exception("SEO metadata generation failed")
-        return {
-            "meta_description": "",
-            "keywords": [],
-            "slug_sugerido": ""
-        }
+        raise AIUnavailable()
 
 
 def refine_block_content(content: str, action: str, context: str = "", model: str | None = None) -> str:
