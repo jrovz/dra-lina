@@ -65,6 +65,10 @@ class Appointment(db.Model):
     booked_name = db.Column(db.String(100), nullable=True)
     contact_phone = db.Column(db.String(20), nullable=True)
     contact_email = db.Column(db.String(120), nullable=True)
+    # Lo que el consultorio ya registró a mano en SICME (sin API ni importación): hora y
+    # médico con los que quedó allá. Vacío = no está. Ver app/services/sicme.py.
+    sicme_start_time = db.Column(db.DateTime, nullable=True)
+    sicme_doctor_id = db.Column(db.Integer, nullable=True)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
     __table_args__ = (

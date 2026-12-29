@@ -77,6 +77,11 @@ class AppointmentSchema(Schema):
     # Solo cuando lo escrito al reservar no coincide con la ficha del paciente
     booked_name = fields.String(allow_none=True)
     record_phone = fields.String(allow_none=True)
+    # Paso manual a SICME (app/services/sicme.py)
+    sicme_action = fields.String(allow_none=True)
+    sicme_start_time = fields.DateTime(format='%Y-%m-%dT%H:%M:%S', allow_none=True)
+    contact_email = fields.String(allow_none=True)
+    contact_document = fields.String(allow_none=True)
     created_at = fields.DateTime(format='%Y-%m-%dT%H:%M:%S')
 
 

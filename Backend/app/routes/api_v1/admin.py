@@ -650,6 +650,7 @@ def _differs(booked, recorded):
 @admin_required
 def admin_list_appointments():
     from app.models import Appointment
+    from app.services import sicme
 
     doctor_id = request.args.get('doctor_id', type=int)
     status = request.args.get('status')
@@ -661,8 +662,12 @@ def admin_list_appointments():
         query = query.filter_by(doctor_id=doctor_id)
     if status:
         query = query.filter_by(status=status)
+    order = Appointment.start_time.desc()
+    if request.args.get('sicme') == 'pendientes':
+        query = query.filter(sicme.pending_filter())
+        order = Appointment.start_time.asc()  # primero lo más urgente
 
-    pagination = query.order_by(Appointment.start_time.desc()).paginate(
+    pagination = query.order_by(order, Appointment.id).paginate(
         page=page, per_page=per_page, error_out=False
     )
 
@@ -673,6 +678,8 @@ def admin_list_appointments():
             contact = {
                 'contact_name': guardian.full_name,
                 'contact_phone': guardian.phone,
+                'contact_email': guardian.email,
+                'contact_document': f'{guardian.document_type} {guardian.document_number}',
                 'contact_relationship': (guardian.relationship_detail
                                          or RELATIONSHIP_LABELS.get(guardian.relationship)),
                 'guardian_accompanies': guardian.accompanies,
@@ -681,6 +688,7 @@ def admin_list_appointments():
             contact = {
                 'contact_name': patient.name if patient else None,
                 'contact_phone': appt.contact_phone or (patient.phone if patient else None),
+                'contact_email': appt.contact_email or (patient.email if patient else None),
                 'record_phone': (patient.phone if patient and _differs(appt.contact_phone, patient.phone)
                                  else None),
                 'contact_relationship': None,
@@ -699,6 +707,8 @@ def admin_list_appointments():
             'start_time': appt.start_time,
             'status': appt.status,
             'is_minor': appt.is_minor,
+            'sicme_action': sicme.pending_action(appt),
+            'sicme_start_time': appt.sicme_start_time,
             **contact,
             'created_at': appt.created_at
         })
@@ -746,6 +756,36 @@ def admin_update_appointment(appt_id):
         return jsonify({'data': {'id': appt.id, 'status': appt.status}})
 
     return jsonify({'error': f'Estado inválido. Opciones: {AppointmentStatus.ALL}'}), 400
+
+
+@api_v1_bp.route('/admin/appointments/<int:appt_id>/sicme', methods=['POST'])
+@admin_required
+def admin_mark_sicme(appt_id):
+    """Anota que SICME ya refleja la cita. Body: lo que se veía en pantalla, {start_time, doctor_id, status}.
+
+    Si la cita cambió mientras tanto responde 409: en SICME quedaría la hora anterior.
+    Con {undo: true} vuelve a quedar como no registrada.
+    """
+    from app.extensions import db
+    from app.models import Appointment
+    from app.services import sicme
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'Se esperaba un objeto JSON'}), 400
+    # Bloquea la fila: que nadie la mueva entre la comparación y el guardado
+    appt = db.first_or_404(db.select(Appointment).filter_by(id=appt_id).with_for_update())
+    if data.get('undo') is True:
+        sicme.clear(appt)
+    else:
+        seen = (data.get('start_time'), data.get('doctor_id'), data.get('status'))
+        if seen != (appt.start_time.strftime('%Y-%m-%dT%H:%M:%S'), appt.doctor_id, appt.status):
+            db.session.rollback()
+            return jsonify({'error': 'La cita cambió mientras la pasabas a SICME. Revisa los datos nuevos.'}), 409
+        sicme.mark_synced(appt)
+    db.session.commit()
+    audit('appointment.sicme', appointment_id=appt.id, undo=data.get('undo') is True)
+    return jsonify({'data': {'id': appt.id, 'sicme_action': sicme.pending_action(appt)}})
 
 
 def _reschedule_target(appt, doctor_id):
