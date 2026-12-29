@@ -35,6 +35,31 @@ export async function freeSlots(request: APIRequestContext, doctorId: number, da
     return (await res.json()).data as string[];
 }
 
+const toMinutes = (hhmm: string) => {
+    const [h, m] = hhmm.split(":").map(Number);
+    return h * 60 + m;
+};
+
+/**
+ * Hora libre en un día posterior al de la próxima franja, con otra hora libre después de ella.
+ * La próxima franja puede ser la última del día, según la hora a la que se ejecuten las pruebas.
+ */
+export async function slotWithAlternative(request: APIRequestContext): Promise<Slot> {
+    const slot = await nextSlot(request);
+    const services = (await (await request.get(`${API_URL}/api/v1/services`)).json()).data as Service[];
+    const duration = services.find((s) => s.id === slot.service_id)!.duration_minutes;
+    const day = new Date(`${slot.date}T00:00:00Z`);
+    for (let i = 0; i < 14; i++) {
+        day.setUTCDate(day.getUTCDate() + 1);
+        const date = day.toISOString().slice(0, 10);
+        const free = await freeSlots(request, slot.doctor_id, date, slot.service_id);
+        if (free.some((time) => toMinutes(time) >= toMinutes(free[0]) + duration)) {
+            return { ...slot, date, time: free[0] };
+        }
+    }
+    throw new Error("El seed debe dejar un día con dos horas libres en las próximas dos semanas");
+}
+
 /** Reserva directa por API (para preparar escenarios, no para probar la interfaz). */
 export async function bookViaApi(request: APIRequestContext, slot: Slot, patient: ReturnType<typeof adultPatient>) {
     const consent = await request.get(`${API_URL}/api/v1/privacy/consent`);

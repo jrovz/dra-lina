@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import {
     acceptRequiredConsents, adultPatient, bookViaApi, displayTime, freeSlots, minorPatient,
-    nextSlot, serviceByName,
+    nextSlot, serviceByName, slotWithAlternative,
 } from "./helpers";
 
 test.describe("Reserva de citas", () => {
@@ -128,7 +128,7 @@ test.describe("Reserva de citas", () => {
     });
 
     test("si otra persona toma la hora antes de confirmar, el error es claro", async ({ page, request }) => {
-        const slot = await nextSlot(request);
+        const slot = await slotWithAlternative(request);
         const patient = adultPatient("Paciente E2E Tardío");
 
         await page.goto(`/reservar?service=${slot.service_id}&doctor=${slot.doctor_id}&date=${slot.date}&time=${slot.time}`);
